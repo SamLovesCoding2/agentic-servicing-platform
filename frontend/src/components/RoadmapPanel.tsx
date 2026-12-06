@@ -13,7 +13,7 @@ export function RoadmapPanel() {
         <div className="card-title">Project Roadmap</div>
         <p style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 20 }}>
           Six milestones from core agent to full multi-channel production system.
-          Milestone 1 is complete. Each milestone builds on the previous one.
+          Milestones 1 and 2 are complete; 4, 5 and 6 are in progress. Each milestone builds on the previous one.
         </p>
       </div>
 
@@ -25,7 +25,11 @@ export function RoadmapPanel() {
           </div>
           <div className="milestone-desc">{ms.desc}</div>
           <ul className="milestone-items">
-            {ms.items.map((item, i) => <li key={i}>{item}</li>)}
+            {ms.items.map((item, i) => {
+              const todo = item.startsWith("⬜");
+              const text = item.replace(/^(✅|⬜)\s*/u, "");
+              return <li key={i} className={todo ? "todo" : undefined}>{text}</li>;
+            })}
           </ul>
         </div>
       ))}

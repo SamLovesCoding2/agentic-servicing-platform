@@ -301,7 +301,8 @@ body {
 }
 .milestone-items li::before { content: "✓"; position: absolute; left: 0; color: var(--green); }
 
-.milestone.planned .milestone-items li::before { content: "○"; color: var(--text-muted); }
+.milestone.planned .milestone-items li::before,
+.milestone-items li.todo::before { content: "○"; color: var(--text-muted); }
 
 /* ── Legend ────────────────────────────────────────────────────── */
 .legend {
