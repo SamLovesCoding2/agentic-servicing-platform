@@ -10,6 +10,9 @@ import os
 
 os.environ["MARSHALL_LLM_ENABLED"] = "0"  # must be set before importing app
 os.environ["SESSION_STORE"] = "memory"
+# The service now defaults to AUTH_MODE=jwt. These channel tests exercise the
+# demo identity path, so they opt in explicitly; auth tests override per test.
+os.environ["AUTH_MODE"] = "demo"
 
 import pytest
 from fastapi.testclient import TestClient
