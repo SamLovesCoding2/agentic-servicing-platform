@@ -5,6 +5,18 @@ A production-style conversational AI platform for regulated customer interaction
 [![CI — Backend](https://github.com/SamLovesCoding2/agentic-servicing-platform/actions/workflows/ci.yml/badge.svg?job=backend)](https://github.com/SamLovesCoding2/agentic-servicing-platform/actions/workflows/ci.yml)
 [![CI — Frontend](https://github.com/SamLovesCoding2/agentic-servicing-platform/actions/workflows/ci.yml/badge.svg?job=frontend)](https://github.com/SamLovesCoding2/agentic-servicing-platform/actions/workflows/ci.yml)
 
+## Screenshots
+
+The agent graph visualizer in `frontend/` runs locally with no backend or API keys (`cd frontend && npm install && npm run dev`).
+
+**Route simulator:** a compliance phrase preempts every other route and sends the conversation to a human handoff.
+
+![Route simulator showing a bankruptcy message routed to compliance handoff](docs/images/route-simulator.png)
+
+| Implementation status | Roadmap |
+|---|---|
+| ![Implementation status cards](docs/images/implementation.png) | ![Milestone roadmap](docs/images/roadmap.png) |
+
 ## Documentation
 
 - [Technical Architecture](docs/technical-architecture.md) — 21-section deep dive: topology, auth, tool envelope, state machine, compliance, observability
