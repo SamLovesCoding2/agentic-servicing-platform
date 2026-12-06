@@ -13,7 +13,7 @@
 2. [System Overview](#2-system-overview)
 3. [Architecture Principles](#3-architecture-principles)
 4. [Component Decomposition](#4-component-decomposition)
-5. [Agent Graph Architecture](#5-agent-graph-architecture)
+5. [Turn Pipeline](#5-turn-pipeline)
 6. [Tool Architecture & Security Model](#6-tool-architecture--security-model)
 7. [State Management & Reducers](#7-state-management--reducers)
 8. [Sensitive Action State Machine](#8-sensitive-action-state-machine)
@@ -43,7 +43,7 @@ The system is built on a core principle: **the model interprets language and pro
 
 | Capability | Status |
 |---|---|
-| LangGraph universal graph with 5 capability-scoped subgraphs | ✅ Operational |
+| Single-path turn pipeline: router → LLM tool loop → persist → gate → reply guard | ✅ Operational |
 | Tool envelope contract with server-derived identity | ✅ Operational |
 | Tool registry with capability-based exposure | ✅ Operational |
 | Sensitive action state machine (PROPOSED → CONFIRMED / UNKNOWN) | ✅ Operational |
@@ -101,7 +101,7 @@ channel ingress ──► identity/session boundary ──► turn coordinator
 
 | Layer | Technology | Rationale |
 |---|---|---|
-| Agent Core (Taylor) | Python + LangGraph | Typed graph state, subgraphs, reducers, checkpointing |
+| Agent Core (Taylor) | Python | Turn coordinator, typed state, reducers, reply guard |
 | Backend (Marshall) | Python + FastAPI | Async, auto-docs, middleware support |
 | LLM | OpenAI API (GPT-4o) | Tool calling, structured output, BYOK |
 | Durable Orchestration | Temporal (self-hosted) | Workflow replay, timers, cross-channel arbitration |
@@ -169,15 +169,14 @@ Taylor is the reasoning engine. It contains:
 
 | Module | File | Responsibility |
 |---|---|---|
-| Graph State | `taylor/graphs/universal/state.py` | Four-category state model, typed reducers, enums |
-| Intent Router | `taylor/graphs/universal/router.py` | Deterministic routing with channel + auth validation |
-| Completion Gate | `taylor/graphs/universal/completion_gate.py` | Exit state validation, success language enforcement |
-| Graph Builder | `taylor/graphs/universal/graph.py` | Assembles preconditions → router → subgraphs → gate |
-| Knowledge Subgraph | `taylor/graphs/subgraphs/knowledge.py` | Read-only FAQ retrieval |
-| Account Servicing | `taylor/graphs/subgraphs/account_servicing.py` | Scoped reads, allowlisted reversible updates |
-| Arrangement | `taylor/graphs/subgraphs/arrangement.py` | Quote + validation, no side effects |
-| Sensitive Action | `taylor/graphs/subgraphs/sensitive_action.py` | Protected collection, authorization, execution |
-| Compliance Handoff | `taylor/graphs/subgraphs/compliance_handoff.py` | Policy evaluation, human transfer |
+| Turn State | `taylor/core/state.py` | Four-category state model, typed reducers, enums |
+| Intent Router | `taylor/core/router.py` | Deterministic routing with channel + auth validation |
+| Completion Gate | `taylor/core/completion_gate.py` | Exit state validation; success language requires CONFIRMED **and** persisted |
+| Reply Guard | `taylor/core/reply_guard.py` | Code-rendered action outcomes; strips unbacked completion claims |
+| Turn Coordinator | `taylor/runtime/turn_coordinator.py` | The single execution path; persist-before-speak ordering |
+| Reasoning Engine | `taylor/llm/reasoning.py` | LLM + registry-gated tool loop |
+| Authorization | `taylor/runtime/authorization.py` | Versioned consent artifact (no live consent flow yet) |
+| Compliance phrases | `taylor/compliance/phrases.py` | Pre-routing phrase detection |
 | Tool Envelope | `taylor/tools/envelope.py` | Server-derived identity, model-supplied intent |
 | Tool Base Classes | `taylor/tools/base.py` | ReadTool, ProposalTool, ExecutionTool |
 | Tool Registry | `taylor/tools/registry.py` | Capability-based exposure, single execution boundary |
@@ -208,69 +207,43 @@ Taylor is the reasoning engine. It contains:
 
 ---
 
-## 5. Agent Graph Architecture
+## 5. Turn Pipeline
 
-### Graph Topology
+There is one execution path. (Earlier revisions also carried a LangGraph graph with per-route subgraphs; it was never called by the runtime and has been removed so the docs and the code describe the same system.)
 
 ```
-START → preconditions → loop_budget_check → router → [route?] → subgraph → completion_gate → END
-                                                         │
-                                          ┌──────────────┼──────────────┐
-                                          │              │              │
-                                    knowledge       account_servicing  arrangement
-                                          │              │              │
-                              compliance_handoff  sensitive_action      │
-                                          │              │              │
-                                          └──────────────┴──────────────┘
-                                                         │
-                                                  completion_gate
-                                                         │
-                                                        END
+utterance
+   │
+   ▼
+router ─────────────► compliance phrases preempt everything; route validated by channel + auth
+   │
+   ▼
+reasoning engine ───► LLM proposes; the registry decides which tools exist and whether they run
+   │
+   ▼
+persist actions ────► tool outcomes + authorization artifact stored BEFORE we decide what to say
+   │                  (failure → logged at ERROR, success language withheld)
+   ▼
+completion gate ────► exit state valid for route? success allowed? (CONFIRMED and persisted)
+   │                  gate failure → real transfer_to_agent call; transfer claimed only if it ran
+   ▼
+reply guard ────────► confirmed/unknown/rejected outcomes rendered by code from the tool result;
+   │                  other replies lose any sentence claiming a completed action
+   ▼
+output filter ──────► word-boundary replacements (e.g. loan → contract)
+   │
+   ▼
+audit event + reply
 ```
 
-### Subgraph Contracts
+### Why the guard exists
 
-Each subgraph publishes a contract that the parent graph enforces:
+Prompts cannot guarantee that a model never says "your payment has been scheduled". The reply guard makes it structural: completion language reaches the customer only when the *tool call log of this turn* shows a `confirmed` execution result that was persisted first. This holds on every route, not just `sensitive_action`.
 
-| Subgraph | Allowed Inputs | Tool Authority | Required Exits |
-|---|---|---|---|
-| Knowledge | sanitized question, locale | read-only retrieval | cited_answer, no_answer |
-| Account Servicing | authenticated account ref, requested field | read, execution (reversible only) | fresh_result, precondition_rejected, handoff |
-| Arrangement | balance snapshot, customer proposal | proposal (quote/validate only) | validated_proposal, invalid_proposal |
-| Sensitive Action | validated proposal, auth level, auth version | execution (protected collection + execute) | confirmed, rejected, cancelled, unknown_reconciling |
-| Compliance Handoff | current action, channel, policy context | execution (transfer only) | policy_allow, policy_deny, transfer_accepted |
-
-The parent graph validates every returned transition. A subgraph cannot:
-- Route outside its declared destinations
-- Widen its tool set
-- Overwrite identity or policy context
-- Return an exit state outside its contract
-
-### Why Not Full Multi-Agent?
-
-The system uses a **single graph with bounded subgraphs**, not independent agents communicating via messages. Rationale:
-
-1. **Conversation is sequential within a turn.** Parallel agent reasoning has no benefit.
-2. **Safety requires a single authoritative state owner.** Multiple agents competing to update state would break the proposal-authorization-execution chain.
-3. **Coordination overhead has no payoff.** Message passing, conflict resolution, and consensus add complexity without value for a turn that takes seconds.
-
-### Why Not a Pure Monolith?
-
-1. **Tool surface explosion.** With 24 modules, exposing all tools in one prompt degrades model performance.
-2. **Security isolation.** Different subgraphs need different tool allowlists and sensitive-data policies.
-3. **Prompt interference.** A payment negotiation prompt and a FAQ retrieval prompt have materially different instructions.
-4. **Evaluation.** Each subgraph can be tested independently with bounded fixtures and observable exit states.
-
-### Agent Boundary Criteria
-
-A capability deserves its own subgraph when it needs:
-1. A distinct tool allowlist with different risk profiles
-2. Different sensitive-data policy
-3. A separate state schema
-4. An independent evaluation set
-5. A prompt whose size/instructions materially interfere with other work
-
----
+### Current limits
+- No consent flow produces an authorization artifact, so `schedule_payment` and `update_phone_number` are never visible to the model. Payments are unreachable by design until that exists.
+- Offline mode refuses payments instead of simulating one.
+- The completion claim detector is pattern-based; it is a backstop for the code-rendered outcomes, not a substitute for them.
 
 ## 6. Tool Architecture & Security Model
 
@@ -417,7 +390,7 @@ UNKNOWN → (reconciliation) → CONFIRMED or REJECTED
 
 1. **The model can only reach `PROPOSED`.** All subsequent transitions are controlled by deterministic code.
 2. **`UNKNOWN` is not `REJECTED`.** The agent says "confirmation is pending," not "it failed" or "it succeeded."
-3. **Success language requires `CONFIRMED`.** The completion gate checks `action_status == CONFIRMED` before allowing success phrasing.
+3. **Success language requires `CONFIRMED` and a persisted record.** The gate checks `action_status == CONFIRMED` and `action_persisted`; the reply guard renders the outcome from the tool result.
 4. **`action_id` is the idempotency key.** Generated before the external call, persisted, and used for reconciliation.
 
 ---
@@ -608,7 +581,7 @@ After each turn, the turn coordinator persists:
 3. **Authorization artifacts** (insert): if any were created during the turn
 4. **Audit event** (insert): route, exit_state, action_status, reply, tool calls, usage
 
-Database persistence is non-fatal — if the DB is unavailable, the turn still completes. This is a pragmatic choice for development; production would require strict persistence before success language.
+Persisting the action outcome is required before success language. If the DB is unavailable the turn still completes, but the failure is logged at ERROR and the customer is told the request is pending, never that it succeeded. With no database configured, completion claims are withheld unless `allow_unpersisted_success=True` is set explicitly. The audit event is best-effort and written after the reply is decided.
 
 ---
 
@@ -652,7 +625,7 @@ COMPLIANCE_PHRASES = [
 ]
 ```
 
-When detected, the router preempts all other routing and sends the conversation to the compliance_handoff subgraph, which initiates a human transfer.
+When detected, the router preempts all other routing and sends the conversation to the compliance_handoff route, which initiates a human transfer.
 
 ### Design (M2 — Implemented Compliance Engine)
 
@@ -713,7 +686,7 @@ All IDs are generated at trusted boundaries and propagated, never parsed from fr
 
 | Category | File | Coverage |
 |---|---|---|---|
-| Core state and graph boundaries | `test_state.py`, `test_graph.py`, `test_subgraphs.py` | Reducers, transitions, routing, contracts, completion gate |
+| Core state and boundaries | `test_state.py`, `test_completion_gate.py`, `test_reply_guard.py` | Reducers, transitions, routing, completion gate, reply guard, persist-before-speak |
 | Tool and policy boundaries | `test_envelope.py`, `test_registry.py`, `test_compliance.py` | Identity, idempotency, exposure, authorization, fail-closed compliance |
 | Channels and orchestration | `test_chat_channel.py`, `test_orchestration.py` | Session lifecycle, chat restrictions, durable timers, UNKNOWN reconciliation |
 | Routing, output, and evals | `test_router.py`, `test_output_filter.py`, `test_eval_suite.py` | Classification, filtering, regression cases |
@@ -748,7 +721,7 @@ file-backed JSON config (baked into image)
         > legacy code fallback (none for chat)
 ```
 
-Config is loaded from `taylor/graphs/universal/graph_configs/default_en.json`. Changes require a Docker image tag rollout. This ensures immutability and reproducibility.
+Config is loaded from `taylor/config/default_en.json`. Changes require a Docker image tag rollout. This ensures immutability and reproducibility.
 
 ---
 
@@ -756,7 +729,7 @@ Config is loaded from `taylor/graphs/universal/graph_configs/default_en.json`. C
 
 | Milestone | Scope | Key Deliverables |
 |---|---|---|
-| M1 ✅ | Core agent + tools + state | LangGraph, tool registry, state machine, mock services |
+| M1 ✅ | Core agent + tools + state | Tool registry, state machine, mock services |
 | M2 🚧 | Compliance + Temporal | Compliance engine and durable workflows implemented; cross-channel arbitration and replay tests remain |
 | M3 | SMS channel | Twilio webhooks, coalescing, outbound pipeline, compliance keywords |
 | M4 🚧 | Web Chat | Local widget/API, JWT identity, and optional Redis sessions implemented; reconnect handling and post-call processing remain |
@@ -787,23 +760,13 @@ agentic-servicing-platform/
 │
 ├── taylor/
 │   ├── __init__.py
-│   ├── graphs/
-│   │   ├── __init__.py
-│   │   ├── universal/
-│   │   │   ├── __init__.py
-│   │   │   ├── state.py
-│   │   │   ├── router.py
-│   │   │   ├── completion_gate.py
-│   │   │   ├── graph.py
-│   │   │   └── graph_configs/
-│   │   │       └── default_en.json
-│   │   └── subgraphs/
-│   │       ├── __init__.py
-│   │       ├── knowledge.py
-│   │       ├── account_servicing.py
-│   │       ├── arrangement.py
-│   │       ├── sensitive_action.py
-│   │       └── compliance_handoff.py
+│   ├── core/
+│   │   ├── state.py
+│   │   ├── router.py
+│   │   ├── completion_gate.py
+│   │   └── reply_guard.py
+│   ├── config/
+│   │   └── default_en.json
 │   ├── tools/
 │   │   ├── __init__.py
 │   │   ├── envelope.py
@@ -833,8 +796,7 @@ agentic-servicing-platform/
 │       ├── test_registry.py
 │       ├── test_router.py
 │       ├── test_output_filter.py
-│       ├── test_subgraphs.py
-│       └── test_graph.py
+│       ├── test_completion_gate.py
 │
 ├── mocks/
 │   ├── __init__.py

@@ -21,17 +21,17 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from taylor.graphs.universal.completion_gate import (
+from taylor.core.completion_gate import (
     can_use_success_language,
     completion_gate,
 )
-from taylor.graphs.universal.router import (
+from taylor.core.router import (
     Route,
     classify_intent,
     route,
     validate_route,
 )
-from taylor.graphs.universal.state import (
+from taylor.core.state import (
     ActionStatus,
     AuthLevel,
     Channel,
@@ -396,6 +396,7 @@ class TestCompletionGate:
         """Case 42: CONFIRMED state allows success language for sensitive actions"""
         state = make_state(action_status="CONFIRMED")
         state["route"] = "sensitive_action"
+        state["action_persisted"] = True
         assert can_use_success_language(state) is True
 
     def test_case_43_unknown_blocks_success(self):

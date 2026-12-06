@@ -10,7 +10,7 @@ The tool registry, state machine, and completion gate enforce safety in code.
 
 from __future__ import annotations
 
-from taylor.graphs.universal.state import AuthLevel, Channel
+from taylor.core.state import AuthLevel, Channel
 
 
 def get_system_prompt(

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from taylor.graphs.universal.state import AuthLevel, Channel
+from taylor.core.state import AuthLevel, Channel
 from taylor.observability.tracing import redact
 from taylor.runtime.text_runtime import TextRuntime
 

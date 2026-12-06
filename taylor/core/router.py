@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from taylor.graphs.universal.state import AuthLevel, Channel
+from taylor.core.state import AuthLevel, Channel
 
 # ── Route definitions ─────────────────────────────────────────────────────────
 
@@ -151,7 +151,7 @@ def route(state: dict[str, Any]) -> dict[str, Any]:
     auth_level = state.get("auth_level", AuthLevel.ANONYMOUS)
 
     # Preempt: check for compliance phrases first
-    from taylor.graphs.subgraphs.compliance_handoff import detect_compliance_phrase
+    from taylor.compliance.phrases import detect_compliance_phrase
     compliance_phrase = detect_compliance_phrase(utterance)
     if compliance_phrase:
         return {

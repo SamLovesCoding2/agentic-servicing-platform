@@ -18,7 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 from marshall.app.session_backend import build_session_backend
-from taylor.graphs.universal.state import AuthLevel
+from taylor.core.state import AuthLevel
 
 
 @dataclass

@@ -99,7 +99,12 @@ class ExecutionTool(BaseTool):
     Execution tools mutate state or contact a provider.
     Requires: step-up auth, authorization artifact, policy recheck, idempotency.
     Hidden from the model until preconditions are satisfied.
+
+    Tools that are safe without customer consent (e.g. handing off to a human)
+    set ``requires_authorization = False``.
     """
+
+    requires_authorization: bool = True
 
     def __init__(self, name: str, description: str, preconditions: list[ToolPrecondition] | None = None):
         super().__init__(name, ToolClass.EXECUTION, description, preconditions)
@@ -109,6 +114,9 @@ class ExecutionTool(BaseTool):
         Validate that the envelope has proper authorization for execution.
         Returns a ToolResult with error if authorization is missing/invalid.
         """
+        if not self.requires_authorization:
+            return None
+
         if envelope.actor.requires_step_up():
             return ToolResult(
                 action_id=envelope.action_id,

@@ -9,53 +9,14 @@ Verifies:
 
 from __future__ import annotations
 
-from taylor.graphs.subgraphs.account_servicing import ACCOUNT_SERVICING_CONTRACT
-from taylor.graphs.subgraphs.arrangement import ARRANGEMENT_CONTRACT
-from taylor.graphs.subgraphs.compliance_handoff import COMPLIANCE_HANDOFF_CONTRACT
-from taylor.graphs.subgraphs.knowledge import KNOWLEDGE_CONTRACT
-from taylor.graphs.subgraphs.sensitive_action import SENSITIVE_ACTION_CONTRACT
-from taylor.graphs.universal.completion_gate import (
+from taylor.core.completion_gate import (
     can_use_success_language,
     completion_gate,
     validate_exit,
 )
-from taylor.graphs.universal.state import ActionStatus, SubgraphExit
+from taylor.core.state import ActionStatus, SubgraphExit
 
 # ── Contract definition tests ─────────────────────────────────────────────────
-
-class TestContractDefinitions:
-    def test_knowledge_contract(self):
-        assert KNOWLEDGE_CONTRACT["name"] == "knowledge"
-        assert SubgraphExit.CITED_ANSWER in KNOWLEDGE_CONTRACT["required_exits"]
-        assert SubgraphExit.NO_ANSWER in KNOWLEDGE_CONTRACT["required_exits"]
-        assert "read" in KNOWLEDGE_CONTRACT["tool_authority"]
-
-    def test_account_servicing_contract(self):
-        assert ACCOUNT_SERVICING_CONTRACT["name"] == "account_servicing"
-        assert SubgraphExit.FRESH_RESULT in ACCOUNT_SERVICING_CONTRACT["required_exits"]
-        assert SubgraphExit.PRECONDITION_REJECTED in ACCOUNT_SERVICING_CONTRACT["required_exits"]
-
-    def test_arrangement_contract(self):
-        assert ARRANGEMENT_CONTRACT["name"] == "arrangement"
-        assert SubgraphExit.VALIDATED_PROPOSAL in ARRANGEMENT_CONTRACT["required_exits"]
-        assert SubgraphExit.INVALID_PROPOSAL in ARRANGEMENT_CONTRACT["required_exits"]
-        assert "proposal" in ARRANGEMENT_CONTRACT["tool_authority"]
-        # Arrangement should NOT have execution authority
-        assert "execution" not in ARRANGEMENT_CONTRACT["tool_authority"]
-
-    def test_sensitive_action_contract(self):
-        assert SENSITIVE_ACTION_CONTRACT["name"] == "sensitive_action"
-        assert SubgraphExit.CONFIRMED in SENSITIVE_ACTION_CONTRACT["required_exits"]
-        assert SubgraphExit.UNKNOWN_RECONCILING in SENSITIVE_ACTION_CONTRACT["required_exits"]
-        assert "execution" in SENSITIVE_ACTION_CONTRACT["tool_authority"]
-
-    def test_compliance_handoff_contract(self):
-        assert COMPLIANCE_HANDOFF_CONTRACT["name"] == "compliance_handoff"
-        assert SubgraphExit.POLICY_DENY in COMPLIANCE_HANDOFF_CONTRACT["required_exits"]
-        assert SubgraphExit.TRANSFER_ACCEPTED in COMPLIANCE_HANDOFF_CONTRACT["required_exits"]
-
-
-# ── Exit state validation tests ───────────────────────────────────────────────
 
 class TestExitValidation:
     def test_valid_knowledge_exit(self):
@@ -94,6 +55,7 @@ class TestSuccessLanguage:
         state = dict(base_state)
         state["route"] = "sensitive_action"
         state["action_status"] = ActionStatus.CONFIRMED
+        state["action_persisted"] = True
         assert can_use_success_language(state) is True
 
     def test_unknown_sensitive_action_blocks_success(self, base_state):
@@ -160,6 +122,24 @@ class TestCompletionGate:
         state = dict(base_state)
         state["route"] = "sensitive_action"
         state["action_status"] = ActionStatus.CONFIRMED
+        state["action_persisted"] = True
         state["exit_state"] = SubgraphExit.CONFIRMED
         result = completion_gate(state)
         assert result["gate_result"]["success_language_allowed"] is True
+
+
+class TestPersistBeforeSuccess:
+    def test_confirmed_but_not_persisted_blocks_success(self, base_state):
+        state = dict(base_state)
+        state["route"] = "sensitive_action"
+        state["action_status"] = ActionStatus.CONFIRMED
+        state["exit_state"] = SubgraphExit.CONFIRMED
+        state["action_persisted"] = False
+        assert can_use_success_language(state) is False
+        assert completion_gate(state)["gate_result"]["success_language_allowed"] is False
+
+    def test_missing_persisted_flag_defaults_to_blocked(self, base_state):
+        state = dict(base_state)
+        state["route"] = "sensitive_action"
+        state["action_status"] = ActionStatus.CONFIRMED
+        assert can_use_success_language(state) is False

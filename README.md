@@ -55,24 +55,27 @@ channel ingress ──► identity/session boundary ──► turn coordinator
 
 | Component | Role |
 |---|---|
-| **Taylor** (agent core) | LangGraph-based graph with capability-scoped subgraphs |
+| **Taylor** (agent core) | Turn coordinator: deterministic router → LLM tool loop → completion gate → reply guard |
 | **Marshall** (backend) | FastAPI with channel adapters, turn coordinator, tool registry |
 | **Tool Registry** | Capability-based tool exposure with read/proposal/execution classification |
 | **State Machine** | PROPOSED → NORMALIZED → VALIDATED → AUTHORIZED → EXECUTING → CONFIRMED / UNKNOWN |
 | **Compliance Engine** | Stateless, strictest-wins, fail-closed (M2+) |
 | **Temporal** | Durable orchestration for multi-day workflows (M2+) |
 
-### Graph Topology
+### Turn Pipeline
 
 ```
-START → preconditions → router → [knowledge | account_servicing | arrangement | sensitive_action | compliance_handoff] → completion_gate → END
+utterance → router (deterministic) → reasoning engine (LLM + registry-gated tools)
+          → persist action outcome → completion gate → reply guard → output filter → reply
 ```
 
-Each subgraph has:
-- A declared contract (allowed inputs, writable state, tool authority, required exits)
-- Private state for internal reasoning
-- A bounded tool allowlist enforced in the registry, not the prompt
-- Validated exit states enforced by the completion gate
+There is exactly one execution path (`taylor/runtime/turn_coordinator.py`):
+- The router picks one of five routes (knowledge, account_servicing, arrangement, sensitive_action, compliance_handoff), validated against channel and auth level.
+- Tool visibility and authorization are enforced in the registry, not the prompt.
+- The action outcome is persisted **before** the reply is decided. If persistence fails, success language is withheld.
+- Terminal action outcomes (confirmed / unknown / rejected) are rendered by code from the tool result. Any other reply has completion claims stripped unless a confirmed, persisted action backs them (`taylor/core/reply_guard.py`).
+
+> Payments are intentionally unreachable today: no consent flow produces an authorization artifact yet, so execution tools stay hidden from the model. Offline mode (`--no-llm`) refuses payments rather than faking a confirmation.
 
 ### Key Design Principles
 
@@ -252,8 +255,9 @@ TEMPORAL_INTEGRATION=1 pytest taylor/tests/test_orchestration.py -q
 ```
 agentic-servicing-platform/
 ├── marshall/          # FastAPI backend
-├── taylor/            # LangGraph agent core
-│   ├── graphs/        # Universal graph + subgraphs
+├── taylor/            # Agent core
+│   ├── core/          # Router, state, completion gate, reply guard
+│   ├── compliance/    # Strictest-wins rules engine + phrase detection
 │   ├── tools/         # Tool envelope, registry, and implementations
 │   ├── runtime/       # Turn coordinator + text runtime
 │   └── output/        # Deterministic output filter
@@ -270,7 +274,7 @@ agentic-servicing-platform/
 
 | Milestone | Status | Description |
 |---|---|---|
-| M1 | ✅ | Core agent graph + tool architecture + state management |
+| M1 | ✅ | Core agent + tool architecture + state management |
 | M2 | 🚧 In progress | **Compliance engine done** (stateless, strictest-wins, fail-closed); **Temporal durable workflows done** (payment arrangement + UNKNOWN reconciliation) |
 | M3 | Planned | SMS channel (Twilio/webhook) |
 | M4 | 🚧 In progress | **Web chat core + JWT identity + optional Redis sessions done**; reconnect handling and post-call analytics remain |

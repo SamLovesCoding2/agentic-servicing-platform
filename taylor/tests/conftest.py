@@ -23,7 +23,7 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 @pytest.fixture
 def base_state() -> dict[str, Any]:
     """Base graph state for testing."""
-    from taylor.graphs.universal.state import AuthLevel, Channel
+    from taylor.core.state import AuthLevel, Channel
 
     return {
         "utterance": "test utterance",
@@ -47,7 +47,7 @@ def base_state() -> dict[str, Any]:
 @pytest.fixture
 def step_up_state(base_state: dict[str, Any]) -> dict[str, Any]:
     """State with step-up auth (required for execution tools)."""
-    from taylor.graphs.universal.state import AuthLevel
+    from taylor.core.state import AuthLevel
 
     state = dict(base_state)
     state["auth_level"] = AuthLevel.STEP_UP

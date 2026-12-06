@@ -35,7 +35,7 @@ from dotenv import load_dotenv
 _project_root = Path(__file__).parent.parent.parent
 load_dotenv(_project_root / ".env")
 
-from taylor.graphs.universal.state import AuthLevel, Channel  # noqa: E402
+from taylor.core.state import AuthLevel, Channel  # noqa: E402
 from taylor.runtime.text_runtime import TextRuntime  # noqa: E402
 
 # Logging: by default, send ALL logs to a file, nothing to the console.

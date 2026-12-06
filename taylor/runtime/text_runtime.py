@@ -20,7 +20,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from taylor.graphs.universal.state import AuthLevel, Channel
+from taylor.core.state import AuthLevel, Channel
 from taylor.llm.client import LLMClient
 from taylor.observability.tracing import TraceSink, build_trace_sink
 from taylor.runtime.turn_coordinator import TurnCoordinator
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 def load_graph_config(config_name: str = "default_en") -> dict[str, Any]:
     """Load a file-backed graph config. File config beats DB config and legacy code."""
     config_path = (
-        Path(__file__).parent.parent / "graphs" / "universal" / "graph_configs" / f"{config_name}.json"
+        Path(__file__).parent.parent / "config" / f"{config_name}.json"
     )
     if not config_path.exists():
         raise FileNotFoundError(f"Graph config not found: {config_path}")
