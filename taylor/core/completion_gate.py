@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from taylor.graphs.universal.state import ActionStatus, SubgraphExit
+from taylor.core.state import ActionStatus, SubgraphExit
 
 # ── Subgraph exit validation ─────────────────────────────────────────────────
 
@@ -70,7 +70,7 @@ def can_use_success_language(state: dict[str, Any]) -> bool:
     Critical safety check: can we use success language?
 
     Success language ("your payment has been scheduled") is only permitted
-    after CONFIRMED is persisted to the database.
+    after CONFIRMED is persisted to the database (state['action_persisted']).
 
     For UNKNOWN: only "confirmation is pending" language is allowed.
     For REJECTED: only failure language is allowed.
@@ -81,9 +81,9 @@ def can_use_success_language(state: dict[str, Any]) -> bool:
     exit_state = state.get("exit_state")
 
     if route == "sensitive_action":
-        if action_status == ActionStatus.CONFIRMED:
-            return True
-        return False
+        # CONFIRMED is necessary but not sufficient: the outcome must also have
+        # been persisted (set by the turn coordinator) before we may claim success.
+        return action_status == ActionStatus.CONFIRMED and bool(state.get("action_persisted", False))
 
     # For other routes, a valid exit state implies success
     if exit_state in (

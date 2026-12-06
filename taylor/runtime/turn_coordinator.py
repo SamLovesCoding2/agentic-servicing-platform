@@ -23,12 +23,13 @@ import time
 from typing import Any
 from uuid import uuid4
 
-from taylor.graphs.universal.completion_gate import (
+from taylor.core.completion_gate import (
     completion_gate,
 )
-from taylor.graphs.universal.router import Route
-from taylor.graphs.universal.router import route as route_fn
-from taylor.graphs.universal.state import (
+from taylor.core.reply_guard import evidence_from_tool_calls, guard_reply
+from taylor.core.router import Route
+from taylor.core.router import route as route_fn
+from taylor.core.state import (
     ActionStatus,
     AuthLevel,
     Channel,
@@ -73,7 +74,12 @@ class TurnCoordinator:
         output_replacements: dict[str, str] | None = None,
         max_tool_attempts: int = 5,
         trace_sink: TraceSink | None = None,
+        allow_unpersisted_success: bool = False,
     ):
+        # Success language requires the action outcome to be durably persisted
+        # first. With no database that is impossible, so completion claims are
+        # withheld unless a caller (CLI demo, offline tests) opts in explicitly.
+        self._allow_unpersisted_success = allow_unpersisted_success
         self._registry = tool_registry
         self._llm = llm_client
         self._database = database
@@ -243,35 +249,57 @@ class TurnCoordinator:
         if action_result:
             state["action_result"] = action_result
 
-        # Step 3: Completion gate
+        # Step 3: Persist the action outcome BEFORE we decide what to say.
+        # Success language is only allowed once this record exists.
+        persisted = await self._persist_actions(state, tool_calls_made)
+        state["action_persisted"] = persisted
+        evidence = evidence_from_tool_calls(tool_calls_made, action_result, persisted)
+
+        # Step 4: Completion gate
         gate_input = dict(state)
         gate_input["exit_state"] = exit_state
         gate_result = completion_gate(gate_input)
         state["gate_result"] = gate_result.get("gate_result")
-        success_allowed = gate_result.get("gate_result", {}).get("success_language_allowed", False)
+        gate_info = gate_result.get("gate_result", {})
+        success_allowed = gate_info.get("success_language_allowed", False)
+        gate_passed = gate_info.get("gate_passed", False)
         trace.event(
             "turn.gate_checked",
-            gate_passed=gate_result.get("gate_result", {}).get("gate_passed", False),
+            gate_passed=gate_passed,
             success_language_allowed=success_allowed,
+            action_persisted=persisted,
             exit_state=exit_state,
         )
 
-        # If gate failed, override reply
-        if not gate_result.get("gate_result", {}).get("gate_passed", False):
-            reply_text = "I'm sorry, I couldn't complete that action. Let me transfer you to an agent."
-            exit_state = SubgraphExit.HANDOFF
+        if not gate_passed:
+            # Only claim a transfer if the transfer tool actually ran.
+            reply_text, exit_state = await self._handoff_after_gate_failure(
+                state, tool_calls_made
+            )
+            evidence = evidence_from_tool_calls(tool_calls_made, action_result, persisted)
 
-        # Step 4: Apply output filter
+        # Step 5: Reply guard. Terminal action outcomes are rendered by code;
+        # any other completion claim must be backed by confirmed+persisted evidence.
+        guarded = guard_reply(reply_text, evidence)
+        if guarded.rewritten:
+            trace.event("turn.reply_guarded", reason=guarded.reason)
+            logger.warning(
+                "Reply rewritten by guard: conversation=%s reason=%s",
+                conversation_id,
+                guarded.reason,
+            )
+        reply_text = guarded.reply
+
+        # Step 6: Output filter
         reply_text = filter_output(reply_text, self._output_replacements)
 
-        # Step 5: Persist to database
+        # Step 7: Audit record (includes the final reply)
         if self._database:
-            await self._persist_turn(
+            await self._persist_audit(
                 state=state,
                 route=route,
                 exit_state=exit_state,
                 action_status=action_status,
-                action_result=action_result,
                 tool_calls_made=tool_calls_made,
                 reply=reply_text,
                 usage=usage,
@@ -281,7 +309,7 @@ class TurnCoordinator:
             route=route,
             exit_state=exit_state,
             action_status=action_status,
-            gate_passed=bool(gate_result.get("gate_result", {}).get("gate_passed", False)),
+            gate_passed=bool(gate_passed),
             success_language_allowed=success_allowed,
             tool_call_count=len(tool_calls_made),
         )
@@ -304,30 +332,28 @@ class TurnCoordinator:
             "state": state,
         }
 
-    async def _persist_turn(
+    async def _persist_actions(
         self,
         state: dict[str, Any],
-        route: str,
-        exit_state: SubgraphExit,
-        action_status: ActionStatus | None,
-        action_result: dict[str, Any] | None,
         tool_calls_made: list[dict[str, Any]],
-        reply: str,
-        usage: dict[str, Any] | None,
-    ):
-        """Persist turn results to the database."""
+    ) -> bool:
+        """Durably record session, tool actions and authorization artifact.
+
+        Returns True only if the outcome is safe to speak about. Failures are
+        logged at ERROR and returned as False so the reply guard withholds
+        success language; they are never silently swallowed.
+        """
+        if not self._database:
+            return self._allow_unpersisted_success
         try:
             conversation_id = state["conversation_id"]
             turn_id = state["turn_id"]
             customer_id = state["customer_id"]
             channel = state.get("channel", Channel.SMS)
-            if isinstance(channel, Channel):
-                channel = channel.value
+            channel = channel.value if isinstance(channel, Channel) else channel
             auth_level = state.get("auth_level", AuthLevel.ANONYMOUS)
-            if isinstance(auth_level, AuthLevel):
-                auth_level = auth_level.value
+            auth_level = auth_level.value if isinstance(auth_level, AuthLevel) else auth_level
 
-            # Save session
             await self._database.save_session(
                 conversation_id=conversation_id,
                 customer_id=customer_id,
@@ -336,8 +362,6 @@ class TurnCoordinator:
                 collected_slots=state.get("collected_slots", {}),
                 pending_confirmation=state.get("pending_confirmation"),
             )
-
-            # Save tool actions
             for tc in tool_calls_made:
                 await self._database.save_tool_action(
                     action_id=tc["action_id"],
@@ -348,37 +372,86 @@ class TurnCoordinator:
                     status=tc["status"],
                     intent=tc.get("args", {}),
                 )
-
-            # Save authorization artifact if present
             auth_artifact = state.get("authorization_artifact")
             if auth_artifact:
                 await self._database.save_authorization_artifact(auth_artifact)
+            return True
+        except Exception:
+            logger.exception(
+                "Persisting action outcome failed; success language withheld "
+                "(conversation=%s)",
+                state.get("conversation_id"),
+            )
+            return False
 
-            # Save audit event
+    async def _persist_audit(
+        self,
+        state: dict[str, Any],
+        route: str,
+        exit_state: SubgraphExit,
+        action_status: ActionStatus | None,
+        tool_calls_made: list[dict[str, Any]],
+        reply: str,
+        usage: dict[str, Any] | None,
+    ) -> None:
+        """Best-effort audit event. The reply is already decided at this point."""
+        try:
             await self._database.save_audit_event(
-                conversation_id=conversation_id,
-                turn_id=turn_id,
-                customer_id=customer_id,
+                conversation_id=state["conversation_id"],
+                turn_id=state["turn_id"],
+                customer_id=state["customer_id"],
                 event_type="turn_completed",
                 event_data={
                     "route": route,
                     "exit_state": exit_state.value if isinstance(exit_state, SubgraphExit) else str(exit_state),
-                    "action_status": action_status.value if action_status else None,
-                    "reply": reply[:500],  # Truncate for storage
+                    "action_status": action_status.value if isinstance(action_status, ActionStatus) else action_status,
+                    "reply": reply[:500],
                     "tool_calls": [
                         {
-                            "tool": tool_call.get("tool"),
-                            "status": tool_call.get("status"),
-                            "action_id": tool_call.get("action_id"),
+                            "tool": tc.get("tool"),
+                            "status": tc.get("status"),
+                            "action_id": tc.get("action_id"),
                         }
-                        for tool_call in tool_calls_made
+                        for tc in tool_calls_made
                     ],
                     "usage": usage,
                 },
                 model_version=usage and "gpt-4o",
             )
-        except Exception as e:
-            logger.warning(f"Database persistence failed (non-fatal): {e}")
+        except Exception:
+            logger.exception("Audit event persistence failed")
+
+    async def _handoff_after_gate_failure(
+        self,
+        state: dict[str, Any],
+        tool_calls_made: list[dict[str, Any]],
+    ) -> tuple[str, SubgraphExit]:
+        """Gate failed: actually invoke the transfer tool, and only claim what happened."""
+        envelope = ToolEnvelope.create(
+            conversation_id=state.get("conversation_id", "unknown"),
+            turn_id=state.get("turn_id", "unknown"),
+            customer_id=state.get("customer_id", "unknown"),
+            auth_level=state.get("auth_level", AuthLevel.ANONYMOUS),
+            account_id=state.get("account_id"),
+            intent_type="transfer_to_agent",
+        )
+        result = await self._registry.invoke("transfer_to_agent", envelope, state)
+        tool_calls_made.append({
+            "tool": "transfer_to_agent",
+            "args": {"reason": "completion_gate_failed"},
+            "status": result.status,
+            "action_id": envelope.action_id,
+        })
+        if result.status == "confirmed":
+            return (
+                "I'm sorry, I couldn't complete that. I'm transferring you to an agent now.",
+                SubgraphExit.HANDOFF,
+            )
+        return (
+            "I'm sorry, I couldn't complete that, and I wasn't able to start a transfer. "
+            "Please contact support directly.",
+            SubgraphExit.HANDOFF,
+        )
 
     def _deterministic_reply(
         self,
@@ -394,15 +467,12 @@ class TurnCoordinator:
             exit_state = SubgraphExit.TRANSFER_ACCEPTED
             reply = "I understand. Let me transfer you to a specialist who can help with this."
         elif route == "sensitive_action":
-            auth = state.get("auth_level", AuthLevel.ANONYMOUS)
-            if auth == AuthLevel.STEP_UP:
-                exit_state = SubgraphExit.CONFIRMED
-                action_status = ActionStatus.CONFIRMED
-                action_result = {"status": "confirmed", "confirmation_id": "CONF-MOCK001"}
-                reply = "Your payment has been scheduled. Confirmation number: CONF-MOCK001."
-            else:
-                exit_state = SubgraphExit.PRECONDITION_REJECTED
-                reply = "I need to verify your identity before I can process a payment."
+            # Offline mode never executes payments and never pretends to.
+            exit_state = SubgraphExit.CANCELLED
+            reply = (
+                "Payments can't be completed in offline mode. "
+                "I haven't made any changes to your account."
+            )
         elif route == "arrangement":
             exit_state = SubgraphExit.VALIDATED_PROPOSAL
             reply = "Based on your account, that payment proposal would be valid. Would you like to proceed?"

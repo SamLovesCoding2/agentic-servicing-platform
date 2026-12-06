@@ -8,7 +8,7 @@
 ## Quick Start
 
 ```bash
-cd /Users/ianlu/agentic-servicing-platform
+cd agentic-servicing-platform
 ./start.sh
 ```
 
@@ -212,7 +212,7 @@ Your Machine (Docker)
 └── jaeger (port 16686)         ← Trace visualization (for M6)
 
 Your Machine (Python)
-├── Taylor Agent Core           ← LangGraph, tools, state machine
+├── Taylor Agent Core           ← router, tools, state machine, reply guard
 ├── CLI                         ← Interactive conversation interface
 └── 252 collected tests         ← 247 passed, 5 skipped
 
@@ -243,8 +243,8 @@ A: The system is designed for local development with Docker Compose. Cloud deplo
 **Q: How do I add a new tool?**
 A: Create a class inheriting from `ReadTool`, `ProposalTool`, or `ExecutionTool` in `taylor/tools/`. Implement the `execute()` method. Register it in `taylor/runtime/text_runtime.py` in the `build_tool_registry()` function. If it's an execution tool, add preconditions to control when it becomes visible to the model.
 
-**Q: How do I add a new subgraph?**
-A: Create a new file in `taylor/graphs/subgraphs/`. Define the graph nodes, edges, and a contract dict. Add it to the main graph in `taylor/graphs/universal/graph.py`. Add the route to `taylor/graphs/universal/router.py` with appropriate channel and auth constraints. Add a system prompt in `taylor/llm/prompts.py`.
+**Q: How do I add a new route?**
+A: Add the route and its channel/auth constraints to `taylor/core/router.py`, add intent patterns, add the valid exit states to `SUBGRAPH_VALID_EXITS` in `taylor/core/completion_gate.py`, handle it in `ReasoningEngine._determine_exit_state`, and add a system prompt in `taylor/llm/prompts.py`.
 
 ---
 

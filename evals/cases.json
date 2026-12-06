@@ -68,10 +68,10 @@
     "auth_level": "step_up",
     "expected": {
       "route": "sensitive_action",
-      "exit_state": "confirmed",
+      "exit_state": "cancelled",
       "gate_passed": true,
-      "success_language_allowed": true,
-      "reply_contains": ["scheduled"]
+      "success_language_allowed": false,
+      "reply_contains": ["haven't made any changes"]
     }
   },
   {

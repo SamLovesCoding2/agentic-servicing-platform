@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from taylor.graphs.universal.state import (
+from taylor.core.state import (
     ActionStatus,
     AuthLevel,
     Channel,

@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from taylor.graphs.universal.state import (
+from taylor.core.state import (
     ActionStatus,
     compare_and_set,
     merge_slots,

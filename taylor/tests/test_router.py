@@ -11,13 +11,13 @@ Verifies:
 
 from __future__ import annotations
 
-from taylor.graphs.universal.router import (
+from taylor.core.router import (
     Route,
     classify_intent,
     route,
     validate_route,
 )
-from taylor.graphs.universal.state import AuthLevel, Channel
+from taylor.core.state import AuthLevel, Channel
 
 # ── Classifier tests ──────────────────────────────────────────────────────────
 

@@ -189,6 +189,9 @@ class UpdatePhoneNumberTool(ExecutionTool):
 class TransferToAgentTool(ExecutionTool):
     """Transfer the customer to a live human agent."""
 
+    # Handing off to a human is always safe: no consent artifact, no step-up.
+    requires_authorization = False
+
     def __init__(self):
         super().__init__(
             name="transfer_to_agent",

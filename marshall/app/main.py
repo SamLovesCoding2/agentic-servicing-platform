@@ -36,7 +36,7 @@ from marshall.app.voice_provider import (
     decode_audio_base64,
 )
 from marshall.app.voice_sessions import voice_sessions
-from taylor.graphs.universal.state import Channel
+from taylor.core.state import Channel
 from taylor.runtime.text_runtime import TextRuntime
 
 logger = logging.getLogger(__name__)

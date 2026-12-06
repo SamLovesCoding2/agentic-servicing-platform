@@ -1,5 +1,5 @@
 """
-Graph state schema and reducers.
+Turn state schema and reducers.
 
 Four-category state model:
   - TurnState: ephemeral, per-turn reasoning context
@@ -20,8 +20,6 @@ from datetime import date
 from decimal import Decimal
 from enum import Enum
 from typing import Annotated, Any, TypedDict
-
-from langgraph.graph.message import add_messages
 
 # ── Enums ───────────────────────────────────────────────────────────────────
 
@@ -150,68 +148,3 @@ class ProtectedState(TypedDict, total=False):
     """
     credential_token: str | None  # opaque payment method token
     authorization_artifact: dict[str, Any] | None  # versioned consent
-
-
-# ── Combined Graph State ─────────────────────────────────────────────────────
-
-class GraphState(TypedDict, total=False):
-    """
-    The complete graph state. Combines all four categories.
-    Subgraphs may use private state internally and publish only
-    a narrow result to the parent.
-    """
-    # Messages (append-only via LangGraph's add_messages reducer)
-    messages: Annotated[list, add_messages]
-
-    # Turn state
-    utterance: str
-    detected_intent: str | None
-    tool_request: dict[str, Any] | None
-    turn_id: str
-    turn_started_at: float
-
-    # Session state
-    conversation_id: str
-    customer_id: str
-    auth_level: AuthLevel
-    locale: str
-    channel: Channel
-    collected_slots: Annotated[dict[str, Any], merge_slots]
-    pending_confirmation: Annotated[dict[str, Any] | None, compare_and_set]
-    selected_payment_method: Annotated[str | None, replace]
-
-    # Business state
-    account_id: str
-    account_balance: Decimal
-    due_date: date | None
-    payment_status: str | None
-    contact_permissions: dict[str, Any]
-    negotiation_rules: dict[str, Any]
-
-    # Protected state (never serialized to model)
-    credential_token: str | None
-    authorization_artifact: dict[str, Any] | None
-
-    # Action lifecycle (sensitive action state machine)
-    action_status: ActionStatus
-    action_id: str | None
-    action_intent: dict[str, Any] | None
-    action_result: dict[str, Any] | None
-
-    # Graph control
-    route: str | None  # which subgraph was selected
-    exit_state: SubgraphExit | None  # subgraph exit contract
-    model_turn_count: int
-    tool_attempt_counts: dict[str, int]
-    gate_result: dict[str, Any] | None
-
-
-# ── Subgraph contract types ─────────────────────────────────────────────────
-
-class SubgraphContract(TypedDict, total=False):
-    """Contract each subgraph publishes. Enforced by the parent graph."""
-    name: str
-    allowed_inputs: list[str]
-    writable_state: list[str]
-    tool_authority: list[str]  # tool class: read, proposal, execution
-    required_exits: list[SubgraphExit]

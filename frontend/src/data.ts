@@ -114,7 +114,7 @@ export const EDGES: GraphEdge[] = [
 ];
 
 export const IMPLEMENTATION: ImplItem[] = [
-  { component: "LangGraph Universal Graph", status: "operational", detail: "5 subgraphs, intent router, completion gate — compiles and runs end-to-end" },
+  { component: "Turn Pipeline", status: "operational", detail: "intent router, LLM tool loop, completion gate, reply guard — single execution path" },
   { component: "Tool Envelope Contract", status: "operational", detail: "Server-derived identity (model cannot supply customer_id or auth_level)" },
   { component: "Tool Registry (Capability-Based Exposure)", status: "operational", detail: "Execution tools hidden from model until preconditions met" },
   { component: "Sensitive Action State Machine", status: "operational", detail: "PROPOSED → CONFIRMED / UNKNOWN / REJECTED with idempotency keys" },
@@ -139,7 +139,7 @@ export const ROADMAP: MilestoneItem[] = [
     name: "M1 — Core Agent + Tools + State", status: "done",
     desc: "The foundation: graph topology, tool architecture, state management, safety boundaries.",
     items: [
-      "LangGraph with 5 capability-scoped subgraphs",
+      "Single-path turn pipeline with 5 capability-scoped routes",
       "Tool envelope with server-derived identity",
       "Capability-based tool exposure (execution hidden until authorized)",
       "8-state action state machine (PROPOSED → CONFIRMED / UNKNOWN)",
