@@ -22,6 +22,44 @@ from fastapi import HTTPException
 _ALGORITHM = "HS256"
 _DEFAULT_ISSUER = "agentic-servicing-platform"
 
+# Auth fails closed: with AUTH_MODE unset the service requires a bearer token.
+# Demo mode (client-chosen identity, no token) must be requested explicitly.
+_VALID_MODES = frozenset({"jwt", "demo"})
+_DEFAULT_MODE = "jwt"
+# Values that ship in .env.example or are trivially guessable; refused in jwt mode.
+_PLACEHOLDER_SECRETS = frozenset({"", "dev-secret-change-in-production", "changeme", "secret"})
+
+
+class AuthConfigError(RuntimeError):
+    """The auth configuration is invalid; the service must not serve requests."""
+
+
+def auth_mode() -> str:
+    """Return the validated auth mode. Unknown values raise instead of falling open."""
+    mode = os.environ.get("AUTH_MODE", _DEFAULT_MODE).strip().lower()
+    if mode not in _VALID_MODES:
+        raise AuthConfigError(
+            f"AUTH_MODE must be one of {sorted(_VALID_MODES)}, got {mode!r}"
+        )
+    return mode
+
+
+def demo_mode() -> bool:
+    return auth_mode() == "demo"
+
+
+def validate_auth_config() -> str:
+    """Fail fast at startup. Returns the active mode."""
+    mode = auth_mode()
+    if mode == "jwt":
+        secret = os.environ.get("JWT_SECRET_KEY", "")
+        if secret.strip().lower() in _PLACEHOLDER_SECRETS:
+            raise AuthConfigError(
+                "AUTH_MODE=jwt requires JWT_SECRET_KEY to be set to a real secret "
+                "(unset, empty and the .env.example placeholder are refused)"
+            )
+    return mode
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -43,7 +81,9 @@ def _b64decode(value: str) -> bytes:
 def _secret() -> bytes:
     secret = os.environ.get("JWT_SECRET_KEY", "")
     if not secret:
-        raise RuntimeError("JWT_SECRET_KEY must be configured")
+        raise AuthConfigError("JWT_SECRET_KEY must be configured")
+    if auth_mode() == "jwt" and secret.strip().lower() in _PLACEHOLDER_SECRETS:
+        raise AuthConfigError("JWT_SECRET_KEY is a placeholder value; refusing to sign or verify")
     return secret.encode("utf-8")
 
 
@@ -134,9 +174,12 @@ def resolve_identity(
     fallback_tenant_id: str = "demo",
 ) -> Identity:
     """Resolve a bearer identity, or a local-demo identity when allowed."""
-    mode = os.environ.get("AUTH_MODE", "demo").lower()
+    try:
+        mode = auth_mode()
+    except AuthConfigError as exc:
+        raise HTTPException(status_code=500, detail="server auth misconfigured") from exc
     if authorization is None:
-        if mode == "jwt":
+        if mode != "demo":
             raise HTTPException(status_code=401, detail="Bearer token required")
         return Identity(
             subject=fallback_customer_id,
@@ -150,7 +193,9 @@ def resolve_identity(
         raise HTTPException(status_code=401, detail="Bearer token required")
     try:
         return decode_token(token)
-    except (RuntimeError, ValueError) as exc:
+    except AuthConfigError as exc:
+        raise HTTPException(status_code=500, detail="server auth misconfigured") from exc
+    except ValueError as exc:
         raise HTTPException(status_code=401, detail="Invalid bearer token") from exc
 
 
@@ -169,6 +214,6 @@ def enforce_session_access(
     authorization: str | None,
 ) -> None:
     """Enforce ownership in JWT mode while preserving the local demo UX."""
-    if authorization is None and os.environ.get("AUTH_MODE", "demo").lower() == "demo":
+    if authorization is None and demo_mode():
         return
     require_session_access(identity, session)
