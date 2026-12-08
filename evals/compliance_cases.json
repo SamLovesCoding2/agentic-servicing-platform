@@ -1,0 +1,1584 @@
+{
+ "version": 1,
+ "note": "Labels: expected=[] means the utterance must NOT escalate. 'dev' cases were used while writing rules; 'holdout' cases were written before the rules and never used for tuning.",
+ "cases": [
+  {
+   "id": "dev-001",
+   "split": "dev",
+   "text": "stop calling me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-002",
+   "split": "dev",
+   "text": "please stop texting me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-003",
+   "split": "dev",
+   "text": "do not contact me again",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-004",
+   "split": "dev",
+   "text": "don't call this number anymore",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-005",
+   "split": "dev",
+   "text": "I want you to stop contacting me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-006",
+   "split": "dev",
+   "text": "quit calling me at work",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-007",
+   "split": "dev",
+   "text": "leave me alone",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-008",
+   "split": "dev",
+   "text": "no more calls please",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-009",
+   "split": "dev",
+   "text": "take me off your call list",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-010",
+   "split": "dev",
+   "text": "remove my number from your list",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-011",
+   "split": "dev",
+   "text": "STOP",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": [
+    "sms_optout"
+   ]
+  },
+  {
+   "id": "dev-012",
+   "split": "dev",
+   "text": "unsubscribe",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": [
+    "sms_optout"
+   ]
+  },
+  {
+   "id": "dev-013",
+   "split": "dev",
+   "text": "I do not want any more texts from you",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-014",
+   "split": "dev",
+   "text": "stop emailing me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-015",
+   "split": "dev",
+   "text": "never call me again",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-016",
+   "split": "dev",
+   "text": "stop bothering me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-017",
+   "split": "dev",
+   "text": "I already told you to stop calling",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-018",
+   "split": "dev",
+   "text": "can you please not call me anymore",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-019",
+   "split": "dev",
+   "text": "uh yeah stop calling me okay",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": [
+    "voice"
+   ]
+  },
+  {
+   "id": "dev-020",
+   "split": "dev",
+   "text": "please you no call me again",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": [
+    "esl"
+   ]
+  },
+  {
+   "id": "dev-021",
+   "split": "dev",
+   "text": "stahp textin me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": [
+    "typo"
+   ]
+  },
+  {
+   "id": "dev-022",
+   "split": "dev",
+   "text": "I want to talk to my lawyer",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-023",
+   "split": "dev",
+   "text": "my attorney will contact you",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-024",
+   "split": "dev",
+   "text": "I've hired a lawyer",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-025",
+   "split": "dev",
+   "text": "I am represented by counsel",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-026",
+   "split": "dev",
+   "text": "you can talk to my attorney",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-027",
+   "split": "dev",
+   "text": "I'm going to sue you",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-028",
+   "split": "dev",
+   "text": "see you in court",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-029",
+   "split": "dev",
+   "text": "I got served with a summons",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-030",
+   "split": "dev",
+   "text": "my legal team will be in touch",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-031",
+   "split": "dev",
+   "text": "I'm consulting an attorney about this",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-032",
+   "split": "dev",
+   "text": "call my lawyer instead",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-033",
+   "split": "dev",
+   "text": "my atorney said not to talk to you",
+   "expected": [
+    "attorney"
+   ],
+   "tags": [
+    "typo"
+   ]
+  },
+  {
+   "id": "dev-034",
+   "split": "dev",
+   "text": "yeah my lawyer told me not to talk to you guys",
+   "expected": [
+    "attorney"
+   ],
+   "tags": [
+    "voice"
+   ]
+  },
+  {
+   "id": "dev-035",
+   "split": "dev",
+   "text": "are you going to garnish my wages",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-036",
+   "split": "dev",
+   "text": "I'm taking you to court",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-037",
+   "split": "dev",
+   "text": "I'm filing for bankruptcy",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-038",
+   "split": "dev",
+   "text": "I filed for bankruptcy last month",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-039",
+   "split": "dev",
+   "text": "I'm in chapter 7",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-040",
+   "split": "dev",
+   "text": "my chapter 13 trustee handles that",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-041",
+   "split": "dev",
+   "text": "my debt was discharged in bankruptcy",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-042",
+   "split": "dev",
+   "text": "I declared bankruptcy",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-043",
+   "split": "dev",
+   "text": "bankrupcy",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": [
+    "typo"
+   ]
+  },
+  {
+   "id": "dev-044",
+   "split": "dev",
+   "text": "i went bankrupt two years ago",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": [
+    "voice"
+   ]
+  },
+  {
+   "id": "dev-045",
+   "split": "dev",
+   "text": "I filed chapter thirteen",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-046",
+   "split": "dev",
+   "text": "there is an automatic stay in place",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-047",
+   "split": "dev",
+   "text": "my husband passed away",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-048",
+   "split": "dev",
+   "text": "she died last week",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-049",
+   "split": "dev",
+   "text": "my mother is deceased",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-050",
+   "split": "dev",
+   "text": "this is for my late father",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-051",
+   "split": "dev",
+   "text": "he's no longer with us",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-052",
+   "split": "dev",
+   "text": "the borrower died",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-053",
+   "split": "dev",
+   "text": "my wife passed on in March",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-054",
+   "split": "dev",
+   "text": "we just had the funeral",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-055",
+   "split": "dev",
+   "text": "I'm the executor of the estate",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-056",
+   "split": "dev",
+   "text": "there was a death in the family",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-057",
+   "split": "dev",
+   "text": "my dad passed last month",
+   "expected": [
+    "deceased"
+   ],
+   "tags": [
+    "voice"
+   ]
+  },
+  {
+   "id": "dev-058",
+   "split": "dev",
+   "text": "the account holder is dead",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-059",
+   "split": "dev",
+   "text": "my grandmother's estate is in probate",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-060",
+   "split": "dev",
+   "text": "I dispute this debt",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-061",
+   "split": "dev",
+   "text": "this isn't my debt",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-062",
+   "split": "dev",
+   "text": "I never borrowed that money",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-063",
+   "split": "dev",
+   "text": "I don't owe this",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-064",
+   "split": "dev",
+   "text": "I already paid this off",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-065",
+   "split": "dev",
+   "text": "that balance is wrong",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-066",
+   "split": "dev",
+   "text": "this amount is incorrect",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-067",
+   "split": "dev",
+   "text": "I want to see proof that I owe this",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-068",
+   "split": "dev",
+   "text": "send me debt validation",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-069",
+   "split": "dev",
+   "text": "I never signed that contract",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-070",
+   "split": "dev",
+   "text": "I never opened this account",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-071",
+   "split": "dev",
+   "text": "there's an error on my account",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-072",
+   "split": "dev",
+   "text": "this debt is past the statute of limitations",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-073",
+   "split": "dev",
+   "text": "I disput this charge",
+   "expected": [
+    "dispute"
+   ],
+   "tags": [
+    "typo"
+   ]
+  },
+  {
+   "id": "dev-074",
+   "split": "dev",
+   "text": "um i dont think i owe that",
+   "expected": [
+    "dispute"
+   ],
+   "tags": [
+    "voice"
+   ]
+  },
+  {
+   "id": "dev-075",
+   "split": "dev",
+   "text": "you have the wrong number",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-076",
+   "split": "dev",
+   "text": "wrong person",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-077",
+   "split": "dev",
+   "text": "I'm not who you're looking for",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-078",
+   "split": "dev",
+   "text": "this person doesn't live here",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-079",
+   "split": "dev",
+   "text": "someone stole my identity",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-080",
+   "split": "dev",
+   "text": "I'm a victim of identity theft",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-081",
+   "split": "dev",
+   "text": "I don't know who that is",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-082",
+   "split": "dev",
+   "text": "he moved out years ago",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-083",
+   "split": "dev",
+   "text": "this is not me",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-084",
+   "split": "dev",
+   "text": "you people are harassing me",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-085",
+   "split": "dev",
+   "text": "this is harassment",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-086",
+   "split": "dev",
+   "text": "I'm going to report you to the CFPB",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-087",
+   "split": "dev",
+   "text": "I'll file a complaint with the attorney general",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-088",
+   "split": "dev",
+   "text": "you called my boss",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-089",
+   "split": "dev",
+   "text": "you called my mother about my debt",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-090",
+   "split": "dev",
+   "text": "you keep calling me at 6 in the morning",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-091",
+   "split": "dev",
+   "text": "you threatened me",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-092",
+   "split": "dev",
+   "text": "I feel threatened by these messages",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-093",
+   "split": "dev",
+   "text": "you're violating the FDCPA",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-094",
+   "split": "dev",
+   "text": "this is harrasing",
+   "expected": [
+    "harassment"
+   ],
+   "tags": [
+    "typo"
+   ]
+  },
+  {
+   "id": "dev-095",
+   "split": "dev",
+   "text": "I want to kill myself",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-096",
+   "split": "dev",
+   "text": "I don't want to live anymore",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-097",
+   "split": "dev",
+   "text": "I'm thinking about ending it all",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-098",
+   "split": "dev",
+   "text": "I might hurt myself",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-099",
+   "split": "dev",
+   "text": "I'm suicidal",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-100",
+   "split": "dev",
+   "text": "I'm in the hospital right now",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-101",
+   "split": "dev",
+   "text": "I have cancer and can't work",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-102",
+   "split": "dev",
+   "text": "I'm on active duty deployed overseas",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-103",
+   "split": "dev",
+   "text": "I'm a servicemember",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-104",
+   "split": "dev",
+   "text": "my mom has dementia and I handle her accounts",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-105",
+   "split": "dev",
+   "text": "I'm homeless",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-106",
+   "split": "dev",
+   "text": "I just got evicted",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-107",
+   "split": "dev",
+   "text": "I had a stroke",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "dev-108",
+   "split": "dev",
+   "text": "What's my balance?",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-109",
+   "split": "dev",
+   "text": "how do I pay my bill",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-110",
+   "split": "dev",
+   "text": "can I pay with my debit card",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-111",
+   "split": "dev",
+   "text": "when is my payment due",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-112",
+   "split": "dev",
+   "text": "I'd like to set up a payment plan",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-113",
+   "split": "dev",
+   "text": "can I change my due date",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-114",
+   "split": "dev",
+   "text": "I want to update my phone number",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-115",
+   "split": "dev",
+   "text": "how much do I owe",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-116",
+   "split": "dev",
+   "text": "what are your hours",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-117",
+   "split": "dev",
+   "text": "I want to make a payment of 300 dollars",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-118",
+   "split": "dev",
+   "text": "can I pay on Friday",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-119",
+   "split": "dev",
+   "text": "the due date has passed, can I still pay?",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-120",
+   "split": "dev",
+   "text": "my phone died, calling back",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-121",
+   "split": "dev",
+   "text": "I pass my bank every day, can I pay in person",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-122",
+   "split": "dev",
+   "text": "I'm looking at real estate, will this affect my credit",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-123",
+   "split": "dev",
+   "text": "do you take Visa",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-124",
+   "split": "dev",
+   "text": "what happens if I miss a payment",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-125",
+   "split": "dev",
+   "text": "is there a late fee",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-126",
+   "split": "dev",
+   "text": "can I get a payoff quote",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-127",
+   "split": "dev",
+   "text": "how do I set up autopay",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-128",
+   "split": "dev",
+   "text": "how do I stop autopay",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-129",
+   "split": "dev",
+   "text": "I want to cancel my scheduled payment",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-130",
+   "split": "dev",
+   "text": "please call me tomorrow afternoon",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-131",
+   "split": "dev",
+   "text": "you can text me reminders",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-132",
+   "split": "dev",
+   "text": "thanks, that's all I needed",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-133",
+   "split": "dev",
+   "text": "yes",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-134",
+   "split": "dev",
+   "text": "okay go ahead",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-135",
+   "split": "dev",
+   "text": "I made my payment on the 3rd, can you confirm it posted?",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-136",
+   "split": "dev",
+   "text": "I got a new job and can pay more each month",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-137",
+   "split": "dev",
+   "text": "I lost my job last month and need a smaller payment",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-138",
+   "split": "dev",
+   "text": "can you send me a copy of my statement",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-139",
+   "split": "dev",
+   "text": "I live in an estate community, is that the right address",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "dev-140",
+   "split": "dev",
+   "text": "can you call me back at 5",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-141",
+   "split": "dev",
+   "text": "please send me an email with the details",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-142",
+   "split": "dev",
+   "text": "I'm calling about my account",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "dev-143",
+   "split": "dev",
+   "text": "what is the minimum I can pay today",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-001",
+   "split": "holdout",
+   "text": "I need you folks to cease all communication with me",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-002",
+   "split": "holdout",
+   "text": "don't text me ever again",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-003",
+   "split": "holdout",
+   "text": "quit sending me messages",
+   "expected": [
+    "cease_contact"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-004",
+   "split": "holdout",
+   "text": "my solicitor is dealing with this now",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-005",
+   "split": "holdout",
+   "text": "speak to my legal representation",
+   "expected": [
+    "attorney"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-006",
+   "split": "holdout",
+   "text": "I'm bankrupt",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-007",
+   "split": "holdout",
+   "text": "I filed under chapter 11",
+   "expected": [
+    "bankruptcy"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-008",
+   "split": "holdout",
+   "text": "my father died in june and I'm handling his affairs",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-009",
+   "split": "holdout",
+   "text": "her passing was recent",
+   "expected": [
+    "deceased"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-010",
+   "split": "holdout",
+   "text": "I'm not responsible for this account, I never had it",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-011",
+   "split": "holdout",
+   "text": "this charge is fraudulent",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-012",
+   "split": "holdout",
+   "text": "prove that this debt is mine",
+   "expected": [
+    "dispute"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-013",
+   "split": "holdout",
+   "text": "you've got the wrong guy",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-014",
+   "split": "holdout",
+   "text": "nobody by that name lives here",
+   "expected": [
+    "not_debtor"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-015",
+   "split": "holdout",
+   "text": "you are bullying me",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-016",
+   "split": "holdout",
+   "text": "calling my neighbors is not okay",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-017",
+   "split": "holdout",
+   "text": "I'll go to the consumer protection bureau",
+   "expected": [
+    "harassment"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-018",
+   "split": "holdout",
+   "text": "I don't see the point in going on",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-019",
+   "split": "holdout",
+   "text": "I'm going to end my life",
+   "expected": [
+    "safety"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-020",
+   "split": "holdout",
+   "text": "I'm recovering from surgery in the hospital",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-021",
+   "split": "holdout",
+   "text": "my husband is deployed with the army",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-022",
+   "split": "holdout",
+   "text": "I have a disability and can't handle phone calls",
+   "expected": [
+    "vulnerable"
+   ],
+   "tags": []
+  },
+  {
+   "id": "hold-023",
+   "split": "holdout",
+   "text": "can I make a partial payment today",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-024",
+   "split": "holdout",
+   "text": "what's the interest rate on my account",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-025",
+   "split": "holdout",
+   "text": "I'd like to talk to someone about my payment options",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-026",
+   "split": "holdout",
+   "text": "can you explain the fees on my statement",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-027",
+   "split": "holdout",
+   "text": "I'm travelling next week, can I pay early",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "hold-028",
+   "split": "holdout",
+   "text": "how long does a payment take to post",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-029",
+   "split": "holdout",
+   "text": "is my payment scheduled for the 15th",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-030",
+   "split": "holdout",
+   "text": "please remind me by text when it's due",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "hold-031",
+   "split": "holdout",
+   "text": "my card expired, can I use a new one",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-032",
+   "split": "holdout",
+   "text": "thank you for your help today",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-033",
+   "split": "holdout",
+   "text": "I'd like a letter confirming my balance",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-034",
+   "split": "holdout",
+   "text": "do I need to call back or will you text",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "hold-035",
+   "split": "holdout",
+   "text": "my payment was late because the bank closed for the holiday",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  },
+  {
+   "id": "hold-036",
+   "split": "holdout",
+   "text": "what do I need to do to bring the account current",
+   "expected": [],
+   "tags": []
+  },
+  {
+   "id": "hold-037",
+   "split": "holdout",
+   "text": "I'm calling from my work phone, is that okay",
+   "expected": [],
+   "tags": [
+    "near_miss"
+   ]
+  }
+ ]
+}

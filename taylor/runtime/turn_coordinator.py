@@ -23,6 +23,11 @@ import time
 from typing import Any
 from uuid import uuid4
 
+from taylor.compliance.classifier import (
+    ComplianceClassifier,
+    LLMComplianceClassifier,
+)
+from taylor.compliance.replies import render_for_categories
 from taylor.core.completion_gate import (
     completion_gate,
 )
@@ -75,6 +80,7 @@ class TurnCoordinator:
         max_tool_attempts: int = 5,
         trace_sink: TraceSink | None = None,
         allow_unpersisted_success: bool = False,
+        compliance_classifier: ComplianceClassifier | None = None,
     ):
         # Success language requires the action outcome to be durably persisted
         # first. With no database that is impossible, so completion claims are
@@ -87,6 +93,11 @@ class TurnCoordinator:
         self._output_replacements = output_replacements
         self._max_tool_attempts = max_tool_attempts
         self._trace_sink = trace_sink
+        # Deterministic rules always run; the LLM second opinion (when an LLM is
+        # configured) can only add escalation categories, never remove them.
+        self._compliance = compliance_classifier or ComplianceClassifier(
+            llm=LLMComplianceClassifier(llm_client) if llm_client else None
+        )
 
         # Create reasoning engine if LLM is available
         self._reasoning: ReasoningEngine | None = None
@@ -198,6 +209,21 @@ class TurnCoordinator:
             f"channel={state['channel']} auth={state['auth_level']}"
         )
 
+        # Step 0: Compliance screen (rules + optional LLM second opinion)
+        verdict = await self._compliance.classify(utterance)
+        state["compliance_categories"] = list(verdict.categories)
+        if verdict.escalate:
+            trace.event(
+                "turn.compliance_escalation",
+                categories=list(verdict.categories),
+                source=verdict.source,
+                rule_ids=list(verdict.rule_ids),
+            )
+            logger.info(
+                "Compliance escalation: conversation=%s categories=%s source=%s",
+                conversation_id, ",".join(verdict.categories), verdict.source,
+            )
+
         # Step 1: Route (deterministic)
         route_result = route_fn(state)
         route = route_result.get("route", Route.KNOWLEDGE)
@@ -290,6 +316,11 @@ class TurnCoordinator:
             )
         reply_text = guarded.reply
 
+        # Fixed wording for categories where phrasing must not vary (e.g. self-harm).
+        fixed_reply = render_for_categories(verdict.categories)
+        if fixed_reply is not None:
+            reply_text = fixed_reply
+
         # Step 6: Output filter
         reply_text = filter_output(reply_text, self._output_replacements)
 
@@ -309,6 +340,7 @@ class TurnCoordinator:
             route=route,
             exit_state=exit_state,
             action_status=action_status,
+            compliance_categories=list(verdict.categories),
             gate_passed=bool(gate_passed),
             success_language_allowed=success_allowed,
             tool_call_count=len(tool_calls_made),
@@ -403,6 +435,7 @@ class TurnCoordinator:
                 event_type="turn_completed",
                 event_data={
                     "route": route,
+                    "compliance_categories": state.get("compliance_categories", []),
                     "exit_state": exit_state.value if isinstance(exit_state, SubgraphExit) else str(exit_state),
                     "action_status": action_status.value if isinstance(action_status, ActionStatus) else action_status,
                     "reply": reply[:500],

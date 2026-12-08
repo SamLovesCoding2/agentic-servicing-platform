@@ -109,6 +109,11 @@ tenant mismatches return `404` to avoid leaking session existence.
 ### Evaluation runner
 ```bash
 python -m evals.runner --cases evals/cases.json --fail-under 1.0
+
+# Compliance escalation classifier (rules only, offline)
+python -m evals.compliance_eval --show-misses
+# Include the LLM second opinion (needs OPENAI_API_KEY)
+python -m evals.compliance_eval --llm
 ```
 
 The runner is deterministic and free to execute. It reports pass rate by category

@@ -128,6 +128,28 @@ class LLMClient:
                 "error": f"{error_type}: {str(e)[:200]}",
             }
 
+    async def complete_json(self, system_prompt: str, user_message: str) -> dict[str, Any] | None:
+        """Single-shot JSON completion (used by the compliance second opinion).
+
+        Returns None on any failure; callers must treat that as "no opinion".
+        """
+        try:
+            response = await self.client.chat.completions.create(
+                model=os.environ.get("OPENAI_COMPLIANCE_MODEL", self._model),
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message},
+                ],
+                temperature=0.0,
+                max_tokens=100,
+                response_format={"type": "json_object"},
+            )
+            parsed = json.loads(response.choices[0].message.content or "{}")
+            return parsed if isinstance(parsed, dict) else None
+        except Exception as e:
+            logger.warning(f"LLM JSON completion failed: {type(e).__name__}")
+            return None
+
     async def classify_intent(
         self,
         utterance: str,
