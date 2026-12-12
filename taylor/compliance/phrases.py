@@ -1,26 +1,17 @@
-"""Compliance-sensitive phrase detection (pre-routing safety net)."""
+"""Backward-compatible phrase detection, now backed by the rule classifier.
+
+Prefer `taylor.compliance.classifier` for new code: it returns categories
+instead of a single matched phrase.
+"""
 
 from __future__ import annotations
 
-COMPLIANCE_PHRASES: list[str] = [
-    "death",
-    "deceased",
-    "bankruptcy",
-    "bankrupt",
-    "attorney",
-    "lawyer",
-    "legal counsel",
-    "dispute",
-    "not my debt",
-    "identity theft",
-    "cease and desist",
-]
+from taylor.compliance.classifier import RuleComplianceClassifier
+
+_RULES = RuleComplianceClassifier()
 
 
 def detect_compliance_phrase(text: str) -> str | None:
-    """Return the first compliance-sensitive phrase found in the utterance, if any."""
-    text_lower = text.lower()
-    for phrase in COMPLIANCE_PHRASES:
-        if phrase in text_lower:
-            return phrase
-    return None
+    """Return the first matching compliance category for the utterance, if any."""
+    verdict = _RULES.classify(text)
+    return verdict.categories[0] if verdict.escalate else None

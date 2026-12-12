@@ -150,10 +150,14 @@ def route(state: dict[str, Any]) -> dict[str, Any]:
     channel = state.get("channel", Channel.SMS.value)
     auth_level = state.get("auth_level", AuthLevel.ANONYMOUS)
 
-    # Preempt: check for compliance phrases first
+    # Preempt: compliance escalation (categories may be supplied by the turn
+    # coordinator after the full classifier incl. LLM layer; the deterministic
+    # rules always run here as a floor).
+    from taylor.compliance.classifier import categories_from
     from taylor.compliance.phrases import detect_compliance_phrase
-    compliance_phrase = detect_compliance_phrase(utterance)
-    if compliance_phrase:
+
+    categories = categories_from(state.get("compliance_categories") or ())
+    if categories or detect_compliance_phrase(utterance):
         return {
             "route": Route.COMPLIANCE_HANDOFF,
             "detected_intent": "compliance_phrase",
