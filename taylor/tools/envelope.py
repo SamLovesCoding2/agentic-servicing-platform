@@ -84,6 +84,7 @@ class ToolEnvelope(BaseModel):
         operation: str | None = None,
         authorization_ref: str | None = None,
         policy_context_version: str | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> ToolEnvelope:
         """Factory method for the turn coordinator to create envelopes."""
         return ToolEnvelope(
@@ -101,6 +102,7 @@ class ToolEnvelope(BaseModel):
                 date=date_value,
                 method_token=method_token,
                 operation=operation,
+                extra=extra or {},
             ),
             authorization_ref=authorization_ref,
             policy_context_version=policy_context_version,

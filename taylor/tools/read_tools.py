@@ -7,6 +7,7 @@ All return data with a freshness label.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -18,33 +19,65 @@ from taylor.tools.envelope import ToolEnvelope, ToolResult
 
 # ── Mock knowledge base ──────────────────────────────────────────────────────
 
-MOCK_FAQ: list[dict[str, str]] = [
+MOCK_FAQ: list[dict[str, Any]] = [
     {
         "question": "What happens if I miss a payment?",
+        "match": [{"miss", "payment"}, {"late", "payment"}],
         "answer": "If you miss a payment, contact us as soon as possible. We may be able to arrange a payment plan or move your due date.",
         "category": "payments",
     },
     {
         "question": "Can I change my due date?",
+        "match": [{"due", "date"}, {"change", "due"}, {"move", "due"}],
         "answer": "Yes, you may be eligible to change your due date. Please speak with a representative to discuss your options.",
         "category": "account",
     },
     {
         "question": "How do I set up AutoPay?",
+        "match": [{"autopay"}, {"auto", "pay"}, {"automatic", "payment"}],
         "answer": "You can set up AutoPay through your online portal or by calling us. You'll need a saved payment method.",
         "category": "payments",
     },
     {
         "question": "What is a charge-off?",
+        "match": [{"charge", "off"}, {"chargeoff"}],
         "answer": "A charge-off occurs when an account is significantly past due. It does not eliminate your obligation to pay.",
         "category": "account",
     },
     {
         "question": "Can I settle my contract for less than the full balance?",
+        "match": [{"settle"}],
         "answer": "Settlement options may be available depending on your account status and circumstances. Contact us to discuss.",
         "category": "settlement",
     },
 ]
+
+
+_WORD_FORMS = {
+    "missed": "miss",
+    "missing": "miss",
+    "payments": "payment",
+    "settlement": "settle",
+    "settling": "settle",
+    "changing": "change",
+    "moving": "move",
+    "automatically": "automatic",
+}
+
+
+def find_faq_entries(query: str) -> list[dict[str, str]]:
+    """FAQ entries whose keywords all appear in the query. Deterministic, no model."""
+    words = {_WORD_FORMS.get(w, w) for w in re.findall(r"[a-z]+", query.lower())}
+    return [
+        {
+            "question": item["question"],
+            "answer": item["answer"],
+            "category": item["category"],
+            "citation": f"faq_{index:03d}",
+        }
+        for index, item in enumerate(MOCK_FAQ)
+        if any(group <= words for group in item["match"])
+    ]
 
 
 # ── Response models ──────────────────────────────────────────────────────────
@@ -192,16 +225,7 @@ class SearchFAQTool(ReadTool):
                 error="Query is required for FAQ search",
             )
 
-        # Simple keyword matching (in production, this would be vector search)
-        results = []
-        for item in MOCK_FAQ:
-            if query in item["question"].lower() or query in item["answer"].lower():
-                results.append({
-                    "question": item["question"],
-                    "answer": item["answer"],
-                    "category": item["category"],
-                    "citation": f"faq_{MOCK_FAQ.index(item):03d}",
-                })
+        results = find_faq_entries(query)
 
         if not results:
             return ToolResult(

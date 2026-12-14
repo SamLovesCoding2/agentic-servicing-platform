@@ -83,10 +83,11 @@ def get_system_prompt(
     # Route-specific instructions
     route_prompts = {
         "knowledge": (
-            "\nYOUR ROLE: Answer FAQ and policy questions using the search_faq tool.\n"
-            "- Search the knowledge base for relevant answers.\n"
-            "- If no answer is found, offer to transfer to a human agent.\n"
-            "- You can answer general questions about payments, AutoPay, due dates, etc.\n"
+            "\nYOUR ROLE: Answer FAQ and policy questions.\n"
+            "- Answer ONLY from the FAQ ENTRIES below. Add no fees, deadlines, consequences "
+            "or policies that are not written there.\n"
+            "- If the entries do not answer the question, say you don't have that "
+            "information and offer to transfer to a human agent.\n"
         ),
         "account_servicing": (
             "\nYOUR ROLE: Help with account servicing — balance, due date, contact info updates.\n"
