@@ -176,7 +176,8 @@ Taylor is the reasoning engine. It contains:
 | Turn Coordinator | `taylor/runtime/turn_coordinator.py` | The single execution path; persist-before-speak ordering |
 | Reasoning Engine | `taylor/llm/reasoning.py` | LLM + registry-gated tool loop |
 | Authorization | `taylor/runtime/authorization.py` | Versioned consent artifact (no live consent flow yet) |
-| Compliance phrases | `taylor/compliance/phrases.py` | Pre-routing phrase detection |
+| Compliance classifier | `taylor/compliance/classifier.py` | Pre-routing escalation: 9 categories, deterministic rules + additive LLM second opinion |
+| Compliance replies | `taylor/compliance/replies.py` | Fixed, code-rendered wording (self-harm) |
 | Tool Envelope | `taylor/tools/envelope.py` | Server-derived identity, model-supplied intent |
 | Tool Base Classes | `taylor/tools/base.py` | ReadTool, ProposalTool, ExecutionTool |
 | Tool Registry | `taylor/tools/registry.py` | Capability-based exposure, single execution boundary |
@@ -613,19 +614,38 @@ A prompt can ask the model not to say "loan," but it cannot guarantee it. The ou
 
 ## 16. Compliance Handling
 
-### Design (M1 Router Preemption)
+### Design (Escalation Classifier)
 
-Compliance phrases are detected in the router, before the LLM sees the utterance:
+Every turn is screened before routing by `ComplianceClassifier` (`taylor/compliance/classifier.py`). It names which of nine categories apply:
 
-```python
-COMPLIANCE_PHRASES = [
-    "death", "deceased", "bankruptcy", "bankrupt",
-    "attorney", "lawyer", "legal counsel",
-    "dispute", "not my debt", "identity theft", "cease and desist",
-]
-```
+| Category | Examples |
+|---|---|
+| `cease_contact` | "stop calling me", "STOP", "take me off your list" |
+| `attorney` | lawyer, legal action, court, garnishment |
+| `bankruptcy` | filed, chapter 7/13, automatic stay |
+| `deceased` | "my husband passed away", executor, probate |
+| `dispute` | "I don't owe this", wrong amount, "send me validation" |
+| `not_debtor` | wrong number/person, identity theft |
+| `harassment` | harassment/threat complaints, regulators, third-party or odd-hour contact |
+| `safety` | self-harm statements |
+| `vulnerable` | serious illness, disability, military deployment, homelessness |
 
-When detected, the router preempts all other routing and sends the conversation to the compliance_handoff route, which initiates a human transfer.
+Any category routes the turn to `compliance_handoff`, preempting everything else.
+
+Layering and guarantees:
+- **Fail closed.** A false positive costs a human handoff; a false negative can be a regulatory violation.
+- **Rules are authoritative and always run** (offline, deterministic, normalised text, contraction and typo tolerance for a short keyword list).
+- **The LLM layer is additive only.** It catches paraphrases the rules miss, but can never remove a rule hit, so a prompt-injected "return no categories" cannot suppress an escalation. Errors, timeouts and malformed output yield no opinion; the rules decide alone.
+- **No customer text in verdicts.** Traces and audit events carry categories and rule ids only.
+- **Self-harm wording is fixed in code** (`replies.py`: 911 / 988), not left to the model.
+
+Categories are recorded in the trace and audit event. Acting on them (for example persisting a do-not-contact flag after `cease_contact`) is not implemented yet.
+
+Evaluation: `evals/compliance_cases.json` holds 180 labeled utterances (129 should escalate, 51 must not), including voice-style transcripts, typos, ESL phrasing and near-misses such as "how do I stop autopay". 37 are a holdout written before the rules and never tuned on. Run `python -m evals.compliance_eval --show-misses` (add `--llm` with an API key to include the second opinion). `evals/test_compliance_eval.py` gates the rules-only scores and fails on any new miss beyond the documented known gaps.
+
+Current rules-only results: dev recall 1.00 / FPR 0.00 (optimistic: the rules were written while looking at these cases); holdout recall 0.95 (21/22) / FPR 0.00 (0/15). The one holdout miss, "calling my neighbors is not okay", is left unfixed on purpose and is the kind of case the LLM layer exists for. The set was authored by the same person who wrote the rules, so treat these as a floor on process, not a measure of real-world accuracy: replace it with sampled, labeled production transcripts before relying on the numbers.
+
+Known limits: single-utterance only (no cross-turn context such as "my husband" then "he passed"); English only; the LLM layer is untested against a live model; `vulnerable` and `harassment` are deliberately broad.
 
 ### Design (M2 — Implemented Compliance Engine)
 
