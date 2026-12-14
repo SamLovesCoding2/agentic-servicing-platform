@@ -107,3 +107,81 @@ def test_demo_token_endpoint_disabled_in_jwt_mode(client, monkeypatch):
     response = client.post("/api/auth/demo-token", json={})
 
     assert response.status_code == 404
+
+
+# ── Fail-closed configuration ────────────────────────────────────────────────
+
+import pytest  # noqa: E402
+
+from marshall.app.auth import AuthConfigError, auth_mode, validate_auth_config  # noqa: E402
+
+
+def test_unset_auth_mode_defaults_to_jwt_and_requires_token(client, monkeypatch):
+    monkeypatch.delenv("AUTH_MODE", raising=False)
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+
+    assert auth_mode() == "jwt"
+    response = client.post("/api/chat/sessions", json={"auth_level": "verified"})
+    assert response.status_code == 401
+
+
+def test_unset_auth_mode_ignores_client_claimed_identity(client, monkeypatch):
+    """A client must not be able to pick customer_id / step_up without a token."""
+    monkeypatch.delenv("AUTH_MODE", raising=False)
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+
+    response = client.post(
+        "/api/voice/sessions",
+        json={"customer_id": "someone-else", "auth_level": "step_up"},
+    )
+    assert response.status_code == 401
+
+
+def test_demo_token_endpoint_and_widget_disabled_by_default(client, monkeypatch):
+    monkeypatch.delenv("AUTH_MODE", raising=False)
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+
+    assert client.post("/api/auth/demo-token", json={}).status_code == 404
+    assert client.get("/chat").status_code == 404
+
+
+@pytest.mark.parametrize("bad", ["production", "none", "off", "true", ""])
+def test_unknown_auth_mode_fails_closed_not_open(client, monkeypatch, bad):
+    monkeypatch.setenv("AUTH_MODE", bad)
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+
+    with pytest.raises(AuthConfigError):
+        auth_mode()
+    response = client.post("/api/chat/sessions", json={})
+    assert response.status_code == 500
+    assert response.json()["detail"] == "server auth misconfigured"
+
+
+def test_auth_mode_is_case_and_whitespace_insensitive(monkeypatch):
+    monkeypatch.setenv("AUTH_MODE", " JWT ")
+    assert auth_mode() == "jwt"
+
+
+@pytest.mark.parametrize("secret", ["", "dev-secret-change-in-production", "CHANGEME"])
+def test_startup_refuses_missing_or_placeholder_secret_in_jwt_mode(monkeypatch, secret):
+    monkeypatch.setenv("AUTH_MODE", "jwt")
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    with pytest.raises(AuthConfigError):
+        validate_auth_config()
+
+
+def test_startup_accepts_real_secret_and_explicit_demo(monkeypatch):
+    monkeypatch.setenv("AUTH_MODE", "jwt")
+    monkeypatch.setenv("JWT_SECRET_KEY", "a-real-secret-value")
+    assert validate_auth_config() == "jwt"
+
+    monkeypatch.setenv("AUTH_MODE", "demo")
+    monkeypatch.setenv("JWT_SECRET_KEY", "dev-secret-change-in-production")
+    assert validate_auth_config() == "demo"
+
+
+def test_placeholder_secret_cannot_verify_tokens_in_jwt_mode(monkeypatch):
+    monkeypatch.setenv("AUTH_MODE", "jwt")
+    monkeypatch.setenv("JWT_SECRET_KEY", "dev-secret-change-in-production")
+    with pytest.raises(AuthConfigError):
+        issue_token(customer_id="cust-1")

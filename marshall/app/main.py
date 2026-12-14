@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
@@ -24,9 +25,12 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from marshall.app.auth import (
+    AuthConfigError,
+    demo_mode,
     enforce_session_access,
     issue_token,
     resolve_identity,
+    validate_auth_config,
 )
 from marshall.app.sessions import chat_sessions
 from marshall.app.voice_provider import (
@@ -41,10 +45,23 @@ from taylor.runtime.text_runtime import TextRuntime
 
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Refuse to start with an invalid auth configuration."""
+    mode = validate_auth_config()
+    if mode == "demo":
+        logger.warning(
+            "AUTH_MODE=demo: clients choose their own identity and auth level. "
+            "Local development only; never expose this publicly."
+        )
+    yield
+
+
 app = FastAPI(
     title="Marshall",
     version="0.2.0",
     description="Agentic Servicing Platform backend",
+    lifespan=lifespan,
 )
 
 
@@ -157,7 +174,11 @@ async def ready() -> dict[str, str]:
 @app.post("/api/auth/demo-token")
 async def create_demo_token(body: DemoTokenRequest) -> dict[str, Any]:
     """Mint a local-only token for testing the JWT boundary."""
-    if os.environ.get("AUTH_MODE", "demo").lower() != "demo":
+    try:
+        enabled = demo_mode()
+    except AuthConfigError as exc:
+        raise HTTPException(status_code=500, detail="server auth misconfigured") from exc
+    if not enabled:
         raise HTTPException(status_code=404, detail="demo token endpoint disabled")
     try:
         token = issue_token(
@@ -453,5 +474,14 @@ CHAT_WIDGET_HTML = """<!doctype html>
 
 @app.get("/chat", response_class=HTMLResponse)
 async def chat_widget() -> str:
-    """Tiny self-contained chat widget for local demos."""
+    """Tiny self-contained chat widget for local demos (demo auth mode only).
+
+    The widget creates sessions without a token, so it cannot work, and must
+    not be served, when bearer auth is required."""
+    try:
+        enabled = demo_mode()
+    except AuthConfigError as exc:
+        raise HTTPException(status_code=500, detail="server auth misconfigured") from exc
+    if not enabled:
+        raise HTTPException(status_code=404, detail="chat widget disabled outside AUTH_MODE=demo")
     return CHAT_WIDGET_HTML

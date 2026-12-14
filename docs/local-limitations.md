@@ -45,7 +45,7 @@ This script:
 | **Privacy-aware turn traces** | ✅ Fully working | Set `TRACE_JSONL_PATH=./var/traces.jsonl` |
 | **Voice transcript turns** | ✅ Fully working | `POST /api/voice/sessions/{id}/turns` with `transcript` |
 | **ElevenLabs STT/TTS adapter** | ✅ Tested without network | Configure `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` |
-| **JWT identity boundary** | ✅ Fully working | Set `AUTH_MODE=jwt`; use `Authorization: Bearer <token>` |
+| **JWT identity boundary** | ✅ Fully working | Default mode (`AUTH_MODE=jwt`); use `Authorization: Bearer <token>` |
 | **Redis session backend** | ✅ Implemented | Set `SESSION_STORE=redis` and start Redis |
 
 ---
@@ -91,20 +91,32 @@ pytest taylor/tests/test_state.py -v    # just state/reducer tests
 python -m taylor.runtime.cli --no-llm --debug
 ```
 
-### JWT and Redis mode
+### Auth modes and Redis
+Auth fails closed. `AUTH_MODE` defaults to `jwt`: every request needs a bearer
+token, and the service refuses to start unless `JWT_SECRET_KEY` is set to a real
+value (empty and the old `.env.example` placeholder are rejected). Unknown
+`AUTH_MODE` values also stop startup instead of falling back to demo.
+
 ```bash
-AUTH_MODE=jwt SESSION_STORE=redis uvicorn marshall.app.main:app --port 8000
+JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+SESSION_STORE=redis uvicorn marshall.app.main:app --port 8000
 ```
 
-The local-only demo endpoint can mint a token while `AUTH_MODE=demo`:
+For local experiments, opt in to demo mode explicitly. In demo mode clients
+choose their own `customer_id` and `auth_level` (including `step_up`), the
+`/chat` widget is served, and the token-minting endpoint is enabled. A warning
+is logged at startup. Never expose this publicly.
+
 ```bash
+AUTH_MODE=demo uvicorn marshall.app.main:app --port 8000
+
 curl -X POST http://localhost:8000/api/auth/demo-token \
   -H "Content-Type: application/json" \
   -d '{"customer_id":"cust_demo_001","tenant_id":"demo"}'
 ```
-The demo token endpoint is disabled when `AUTH_MODE=jwt`. In JWT mode, session
-creation and all session reads/writes require a bearer token, and customer plus
-tenant mismatches return `404` to avoid leaking session existence.
+In JWT mode, session creation and all session reads/writes require a bearer
+token, and customer plus tenant mismatches return `404` to avoid leaking
+session existence.
 
 ### Evaluation runner
 ```bash
