@@ -16,6 +16,7 @@ deterministic safety boundaries.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -103,7 +104,8 @@ class ReasoningEngine:
         action_status: ActionStatus | None = None
         messages: list[dict[str, Any]] = list(conversation_history or [])
 
-        current_user_content = utterance
+        # Set to None once the utterance has moved into ``messages``.
+        current_user_content: str | None = utterance
         attempts = 0
 
         while attempts <= self._max_tool_attempts:
@@ -114,7 +116,7 @@ class ReasoningEngine:
                 system_prompt=system_prompt,
                 user_message=current_user_content,
                 tools=tool_schemas if tool_schemas else None,
-                conversation_history=messages if attempts > 1 else None,
+                conversation_history=messages,
             )
 
             # Check for error
@@ -122,8 +124,9 @@ class ReasoningEngine:
                 return {
                     "reply": llm_result["content"],
                     "exit_state": SubgraphExit.HANDOFF,
-                    "action_status": None,
-                    "action_result": None,
+                    # A tool may already have run; its outcome must survive.
+                    "action_status": action_status,
+                    "action_result": action_result,
                     "tool_calls_made": tool_calls_made,
                     "usage": llm_result.get("usage"),
                 }
@@ -145,8 +148,26 @@ class ReasoningEngine:
             tool_calls = llm_result["tool_calls"]
             tool_results_for_llm: list[dict[str, Any]] = []
 
-            # Add the assistant message with tool calls to conversation
-            messages.append({"role": "assistant", "content": llm_result.get("content") or ""})
+            # The follow-up request must replay the utterance and the model's
+            # tool requests, or the tool results have nothing to answer.
+            if current_user_content is not None:
+                messages.append({"role": "user", "content": current_user_content})
+                current_user_content = None
+            messages.append({
+                "role": "assistant",
+                "content": llm_result.get("content"),
+                "tool_calls": [
+                    {
+                        "id": tc["id"],
+                        "type": "function",
+                        "function": {
+                            "name": tc["name"],
+                            "arguments": json.dumps(tc["arguments"]),
+                        },
+                    }
+                    for tc in tool_calls
+                ],
+            })
 
             for tc in tool_calls:
                 tool_name = tc["name"]
@@ -227,12 +248,9 @@ class ReasoningEngine:
                     "content": tool_result_content,
                 })
 
-            # Feed tool results back to the LLM
+            # Feed tool results back: next iteration the model either makes
+            # more tool calls or writes the final reply.
             messages.extend(tool_results_for_llm)
-
-            # Next iteration: the LLM will see the tool results and either
-            # make more tool calls or generate a final text response
-            current_user_content = ""  # The tool results are in the messages
 
         # Exceeded max tool attempts — return what we have
         logger.warning(f"Exceeded max tool attempts ({self._max_tool_attempts})")
@@ -335,7 +353,3 @@ class ReasoningEngine:
             return SubgraphExit.CITED_ANSWER  # Default — LLM gave an answer
 
         return SubgraphExit.HANDOFF  # Safe default
-
-
-# Need json import for tool result serialization
-import json  # noqa: E402
