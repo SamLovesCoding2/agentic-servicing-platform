@@ -38,7 +38,7 @@ class LLMClient:
     async def chat_with_tools(
         self,
         system_prompt: str,
-        user_message: str,
+        user_message: str | None,
         tools: list[dict[str, Any]] | None = None,
         conversation_history: list[dict[str, Any]] | None = None,
         temperature: float = 0.3,
@@ -46,6 +46,9 @@ class LLMClient:
     ) -> dict[str, Any]:
         """
         Call the LLM with optional tool definitions.
+
+        ``conversation_history`` is sent before ``user_message``. Pass
+        ``user_message=None`` when the history already ends with tool results.
 
         Returns:
             {
@@ -61,7 +64,8 @@ class LLMClient:
         if conversation_history:
             messages.extend(conversation_history)
 
-        messages.append({"role": "user", "content": user_message})
+        if user_message is not None:
+            messages.append({"role": "user", "content": user_message})
 
         kwargs: dict[str, Any] = {
             "model": self._model,
