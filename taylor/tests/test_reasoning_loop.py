@@ -126,14 +126,14 @@ async def test_model_failure_after_confirmed_payment_keeps_the_outcome():
 
 
 async def test_runtime_sends_previous_turn_to_the_model():
-    client, sent = _client("We are open weekdays.", "Nine to five.")
+    client, sent = _client("It is $500.", "It is due Friday.")
     runtime = TextRuntime(llm_client=client)
 
-    for utterance in ("When are you open?", "What hours?"):
-        await runtime.run_turn(utterance, "conv", "cust", "anonymous", "sms")
+    for utterance in ("What is my balance?", "What is my due date?"):
+        await runtime.run_turn(utterance, "conv", "cust", "verified", "sms")
 
     assert [m["content"] for m in _without_system(sent[-1])] == [
-        "When are you open?",
-        "We are open weekdays.",
-        "What hours?",
+        "What is my balance?",
+        "It is $500.",
+        "What is my due date?",
     ]

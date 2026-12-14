@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from taylor.core.state import (
@@ -29,9 +30,50 @@ from taylor.core.state import (
 from taylor.llm.client import LLMClient
 from taylor.llm.prompts import get_system_prompt
 from taylor.tools.envelope import ToolEnvelope, ToolResult
+from taylor.tools.read_tools import find_faq_entries
 from taylor.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+# Fixed replies for knowledge questions the FAQ does not cover.
+NO_ANSWER_REPLY = (
+    "I don't have information on that. I can connect you with a specialist who can help."
+)
+NEEDS_VERIFICATION_REPLY = (
+    "I can't help with that here without verifying your identity further. "
+    "I can connect you with a specialist."
+)
+GREETING_REPLY = "Hello! How can I help with your account today?"
+THANKS_REPLY = "You're welcome. Is there anything else I can help with?"
+
+_GREETING = re.compile(r"\W*(hi|hello|hey|good (morning|afternoon|evening))( there)?\W*", re.I)
+_THANKS = re.compile(r"\W*(thanks|thank you|thx|bye|goodbye)( so much| very much)?\W*", re.I)
+_FOLLOW_UP = re.compile(
+    r"\b(say that again|repeat|shorter|simpler|one sentence|what do you mean|explain that)\b", re.I
+)
+
+
+def _grounding_entries(
+    utterance: str, history: list[dict[str, Any]] | None
+) -> list[dict[str, str]]:
+    """FAQ entries for this question, or for the one a follow-up refers to."""
+    entries = find_faq_entries(utterance)
+    if entries or not _FOLLOW_UP.search(utterance):
+        return entries
+    for message in reversed(history or []):
+        if message.get("role") == "user" and not _FOLLOW_UP.search(message["content"]):
+            return find_faq_entries(message["content"])
+    return []
+
+
+def _ungrounded_reply(utterance: str, state: dict[str, Any]) -> str:
+    if _GREETING.fullmatch(utterance):
+        return GREETING_REPLY
+    if _THANKS.fullmatch(utterance):
+        return THANKS_REPLY
+    if state.get("detected_intent") == "auth_insufficient_fallback":
+        return NEEDS_VERIFICATION_REPLY
+    return NO_ANSWER_REPLY
 
 
 class ReasoningEngine:
@@ -97,6 +139,24 @@ class ReasoningEngine:
 
         # Build system prompt
         system_prompt = get_system_prompt(route, auth_level, channel, account_id)
+
+        # Policy answers must come from the FAQ. Code retrieves the entries and,
+        # with none, answers itself: the model is never asked to fill the gap.
+        if route == "knowledge":
+            entries = _grounding_entries(utterance, conversation_history)
+            if not entries:
+                return {
+                    "reply": _ungrounded_reply(utterance, state),
+                    "exit_state": SubgraphExit.NO_ANSWER,
+                    "action_status": None,
+                    "action_result": None,
+                    "tool_calls_made": [],
+                    "usage": None,
+                }
+            tool_schemas = []
+            system_prompt += "\nFAQ ENTRIES:\n" + "\n".join(
+                f"- Q: {e['question']}\n  A: {e['answer']}" for e in entries
+            )
 
         # Run the LLM + tool call loop
         tool_calls_made: list[dict[str, Any]] = []
@@ -287,6 +347,8 @@ class ReasoningEngine:
         auth_artifact = state.get("authorization_artifact")
         auth_ref = auth_artifact.get("artifact_id") if auth_artifact else None
 
+        known = {"amount", "date", "method_token", "operation"}
+
         return ToolEnvelope.create(
             conversation_id=state.get("conversation_id", "unknown"),
             turn_id=state.get("turn_id", "unknown"),
@@ -299,6 +361,9 @@ class ReasoningEngine:
             method_token=method_token,
             operation=operation,
             authorization_ref=auth_ref,
+            # Tool-specific arguments (search query, phone, reason). Identity
+            # still comes only from server state above.
+            extra={k: v for k, v in tool_args.items() if k not in known},
         )
 
     def _determine_exit_state(
