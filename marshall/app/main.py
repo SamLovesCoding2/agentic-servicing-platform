@@ -18,6 +18,7 @@ import base64
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
@@ -403,73 +404,7 @@ async def get_voice_history(
 
 # ── Minimal widget (local demo only) ─────────────────────────────────────────
 
-CHAT_WIDGET_HTML = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Taylor — Web Chat</title>
-<style>
-  body { font-family: -apple-system, system-ui, sans-serif; background: #0d1117; color: #e6edf3; margin: 0; }
-  main { max-width: 720px; margin: 0 auto; padding: 24px; }
-  h1 { font-size: 20px; color: #c9d1d9; }
-  #log { border: 1px solid #30363d; border-radius: 8px; padding: 12px; height: 420px; overflow-y: auto; background: #161b22; }
-  .msg { margin: 8px 0; padding: 8px 10px; border-radius: 8px; max-width: 80%; white-space: pre-wrap; }
-  .user { background: #1f6feb; color: #fff; margin-left: auto; }
-  .agent { background: #21262d; border: 1px solid #30363d; }
-  .meta { font-size: 11px; color: #8b949e; margin-top: 4px; }
-  form { display: flex; gap: 8px; margin-top: 12px; }
-  input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; }
-  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
-</style>
-</head>
-<body>
-<main>
-  <h1>Taylor — Agentic Servicing Platform (web chat demo)</h1>
-  <div id="log"></div>
-  <form id="form">
-    <input id="input" placeholder="Type a message…" autocomplete="off">
-    <button type="submit">Send</button>
-  </form>
-</main>
-<script>
-  let sessionId = null;
-  const logEl = document.getElementById('log');
-  const addMsg = (role, text, meta='') => {
-    const d = document.createElement('div');
-    d.className = 'msg ' + (role === 'user' ? 'user' : 'agent');
-    d.textContent = text;
-    if (meta) { const m = document.createElement('div'); m.className = 'meta'; m.textContent = meta; d.appendChild(m); }
-    logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
-  };
-  async function init() {
-    const res = await fetch('/api/chat/sessions', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({customer_id: 'cust_demo_001', auth_level: 'verified'})
-    });
-    const data = await res.json();
-    sessionId = data.session_id;
-    addMsg('agent', 'Hi! I can help with your FAC account. This demo uses the deterministic mode, so no LLM credits are consumed.');
-  }
-  document.getElementById('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = document.getElementById('input');
-    const text = input.value.trim();
-    if (!text || !sessionId) return;
-    input.value = '';
-    addMsg('user', text);
-    const res = await fetch(`/api/chat/sessions/${sessionId}/messages`, {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({message: text})
-    });
-    const data = await res.json();
-    if (!res.ok) { addMsg('agent', 'Error: ' + (data.detail || res.status)); return; }
-    addMsg('agent', data.reply, `route: ${data.route} · exit: ${data.exit_state} · gate: ${data.gate_passed}`);
-  });
-  init();
-</script>
-</body>
-</html>"""
+CHAT_WIDGET_PATH = Path(__file__).parent / "static" / "chat.html"
 
 
 @app.get("/chat", response_class=HTMLResponse)
@@ -484,4 +419,4 @@ async def chat_widget() -> str:
         raise HTTPException(status_code=500, detail="server auth misconfigured") from exc
     if not enabled:
         raise HTTPException(status_code=404, detail="chat widget disabled outside AUTH_MODE=demo")
-    return CHAT_WIDGET_HTML
+    return CHAT_WIDGET_PATH.read_text(encoding="utf-8")
