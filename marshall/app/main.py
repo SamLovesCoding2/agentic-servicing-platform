@@ -36,12 +36,13 @@ from marshall.app.auth import (
 from marshall.app.sessions import chat_sessions
 from marshall.app.voice_provider import (
     ElevenLabsVoiceProvider,
+    GroqMacVoiceProvider,
     VoiceProvider,
     VoiceProviderError,
     decode_audio_base64,
 )
 from marshall.app.voice_sessions import voice_sessions
-from taylor.core.state import Channel
+from taylor.core.state import AuthLevel, Channel
 from taylor.runtime.text_runtime import TextRuntime
 
 logger = logging.getLogger(__name__)
@@ -67,8 +68,10 @@ app = FastAPI(
 
 
 def create_voice_provider() -> VoiceProvider:
-    """Create the configured voice adapter without requiring paid credentials."""
-    return ElevenLabsVoiceProvider()
+    """ElevenLabs if configured, else the free Groq + macOS adapter if usable."""
+    elevenlabs = ElevenLabsVoiceProvider()
+    free = GroqMacVoiceProvider()
+    return free if not elevenlabs.available and free.available else elevenlabs
 
 
 _VOICE_PROVIDER: VoiceProvider | None = None
@@ -139,6 +142,21 @@ class CreateVoiceSessionRequest(BaseModel):
         description="Server-assigned auth level (anonymous | verified | step_up).",
     )
     tenant_id: str = Field(default="demo", min_length=1, max_length=100)
+
+
+# The mock FAC API account that demo sessions are linked to.
+DEMO_ACCOUNT_ID = "ACC-001"
+
+
+def demo_account_id(auth_level: AuthLevel) -> str | None:
+    """Link verified demo sessions to the mock account.
+
+    Outside demo mode there is no account lookup yet, so nothing is attached,
+    and anonymous sessions never get one.
+    """
+    if demo_mode() and auth_level != AuthLevel.ANONYMOUS:
+        return DEMO_ACCOUNT_ID
+    return None
 
 
 class VoiceTurnRequest(BaseModel):
@@ -245,6 +263,7 @@ async def send_chat_message(
         conversation_id=session.conversation_id,
         customer_id=session.customer_id,
         auth_level=session.auth_level,
+        account_id=demo_account_id(session.auth_level),
         channel=Channel.CHAT,
     )
 
@@ -302,7 +321,7 @@ async def create_voice_session(
         "customer_id": session.customer_id,
         "tenant_id": session.tenant_id,
         "auth_level": session.auth_level.value,
-        "provider": "elevenlabs" if provider.available else "unconfigured",
+        "provider": getattr(provider, "name", "elevenlabs") if provider.available else "unconfigured",
     }
 
 
@@ -357,6 +376,7 @@ async def send_voice_turn(
         conversation_id=session.conversation_id,
         customer_id=session.customer_id,
         auth_level=session.auth_level,
+        account_id=demo_account_id(session.auth_level),
         channel=Channel.VOICE,
     )
     await voice_sessions.append_turn(session_id, transcript, result["reply"])
@@ -383,7 +403,9 @@ async def send_voice_turn(
         exit_state=str(result["exit_state"]),
         gate_passed=bool(gate.get("gate_passed", False)),
         audio_base64=audio_base64,
-        audio_content_type="audio/mpeg" if audio_base64 else None,
+        audio_content_type=(
+            getattr(provider, "audio_content_type", "audio/mpeg") if audio_base64 else None
+        ),
         audio_status=audio_status,
         action_status=result.get("action_status"),
     )
@@ -405,6 +427,7 @@ async def get_voice_history(
 # ── Minimal widget (local demo only) ─────────────────────────────────────────
 
 CHAT_WIDGET_PATH = Path(__file__).parent / "static" / "chat.html"
+VOICE_WIDGET_PATH = CHAT_WIDGET_PATH.with_name("voice.html")
 
 
 @app.get("/chat", response_class=HTMLResponse)
@@ -420,3 +443,10 @@ async def chat_widget() -> str:
     if not enabled:
         raise HTTPException(status_code=404, detail="chat widget disabled outside AUTH_MODE=demo")
     return CHAT_WIDGET_PATH.read_text(encoding="utf-8")
+
+
+@app.get("/voice", response_class=HTMLResponse)
+async def voice_widget() -> str:
+    """Record-button demo page. Same demo-mode restriction as ``/chat``."""
+    await chat_widget()
+    return VOICE_WIDGET_PATH.read_text(encoding="utf-8")

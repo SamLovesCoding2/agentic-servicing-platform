@@ -6,11 +6,16 @@ policy. This module only translates audio/text at the provider boundary.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import os
+import shutil
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlparse
 
 import httpx
 
@@ -164,6 +169,71 @@ class ElevenLabsVoiceProvider:
                 "ElevenLabs is not configured; set ELEVENLABS_API_KEY and "
                 "ELEVENLABS_VOICE_ID"
             )
+
+
+class GroqMacVoiceProvider:
+    """Free option: Groq Whisper for speech-to-text, macOS ``say`` for replies.
+
+    Uses the same key and base URL as the LLM, and only when that URL is
+    Groq, so audio is never sent to a paid provider by accident.
+    """
+
+    name = "groq+macos"
+    audio_content_type = "audio/wav"
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._base_url = os.environ.get("OPENAI_BASE_URL", "").rstrip("/")
+        self._api_key = os.environ.get("OPENAI_API_KEY", "")
+        self._model = os.environ.get("GROQ_STT_MODEL", "whisper-large-v3-turbo")
+        self._say = shutil.which("say")
+        self._client = client
+
+    @property
+    def available(self) -> bool:
+        is_groq = urlparse(self._base_url).hostname == "api.groq.com"
+        return bool(is_groq and self._api_key and self._say)
+
+    async def transcribe(self, audio: bytes, content_type: str) -> str:
+        if not audio:
+            raise ValueError("audio payload must not be empty")
+        # Whisper infers the format from the file extension.
+        subtype = content_type.split(";")[0].split("/")[-1]
+        extension = {"mpeg": "mp3", "mp4": "m4a", "x-m4a": "m4a"}.get(subtype, subtype)
+        client = self._client or httpx.AsyncClient(timeout=30.0)
+        try:
+            response = await client.post(
+                f"{self._base_url}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {self._api_key}"},
+                files={"file": (f"voice.{extension}", audio, content_type)},
+                data={"model": self._model, "language": "en"},
+            )
+            response.raise_for_status()
+            transcript = str(response.json().get("text", "")).strip()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise VoiceProviderError("Groq transcription failed") from exc
+        finally:
+            if self._client is None:
+                await client.aclose()
+        if not transcript:
+            raise VoiceProviderError("Groq returned an empty transcript")
+        return transcript
+
+    async def synthesize(self, text: str) -> bytes:
+        # Drop markdown emphasis and say's embedded-command brackets.
+        spoken = text.replace("**", "").replace("[[", "").replace("]]", "").strip()
+        if not spoken:
+            raise ValueError("text must not be empty")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reply.wav"
+            # Text goes through stdin so it can never be read as an option.
+            process = await asyncio.create_subprocess_exec(
+                self._say, "-o", str(path), "--data-format=LEI16@22050",
+                stdin=asyncio.subprocess.PIPE,
+            )
+            await process.communicate(spoken.encode())
+            if process.returncode != 0 or not path.exists():
+                raise VoiceProviderError("macOS speech synthesis failed")
+            return path.read_bytes()
 
 
 class DeterministicVoiceProvider:
